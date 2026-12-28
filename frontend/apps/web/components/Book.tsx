@@ -112,7 +112,7 @@ function WhoPicker({ x }: { x: Song }) {
     <div className="who">
       <h3>Who’s singing?</h3>
       <div className="chips">
-        {[...s.singers, EVERYONE].map((name) => {
+        {[EVERYONE, ...s.singers].map((name) => {
           const on = s.picked.includes(name);
           return <button key={name} type="button" className="chip" aria-pressed={on} onClick={() => pick(name)}><Head c={on ? 'pink' : colour([name])} />{name}</button>;
         })}
@@ -120,8 +120,8 @@ function WhoPicker({ x }: { x: Song }) {
           <input aria-label="New singer’s name" placeholder="New name" maxLength={18} autoComplete="off" value={s.newName} onChange={(e) => { s.newName = e.target.value; draw(); }} />
         </form>
       </div>
-      <button type="button" className="btn dark big" disabled={!who.length} onClick={() => { commitName(); if (s.picked.length) addToPlaylist(x.id, s.picked); }}>
-        {who.length ? `Add for ${names(who)}` : 'Choose a singer'}
+      <button type="button" className="btn dark big" onClick={() => { commitName(); addToPlaylist(x.id, s.picked); }}>
+        Add for {names(who)}
       </button>
     </div>
   );

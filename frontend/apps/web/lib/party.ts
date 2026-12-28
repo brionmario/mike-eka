@@ -1,8 +1,9 @@
 // The party: who's singing, the playlist, and what's on the screen.
-import { EVERYONE, singersExpireAt, startingPick, takeTurns } from '@mike-eka/shared/lineup.js';
+import { EVERYONE, singersExpireAt, takeTurns } from '@mike-eka/shared/lineup.js';
 import { matches } from '@mike-eka/shared/search.js';
 import { openRequests } from '@mike-eka/shared/requests.js';
 import { createStore } from '@mike-eka/shared/store.ts';
+import type { HeadColour } from '@/components/bits';
 
 export type Line = { t: number; chords: string; lyric: string; section: string; then?: { chords: string; lyric: string; section: string } };
 export type Song = { id: string; title: string; titleEn: string; artist: string; cover?: string; tags: string[]; youtube: string; lines: Line[]; audio: string };
@@ -11,7 +12,7 @@ export type Request = { title: string; url: string; stage: number; status: strin
 export type Sent = { song: string; url: string; paste: { key: string; text: string }[] };
 
 export const WAIT = 15; // seconds to walk up and take the mic
-const COLOURS = ['lagoon', 'grape', 'turmeric'];
+const COLOURS: HeadColour[] = ['lagoon', 'grape', 'turmeric'];
 const SAVED = 'mike-eka-party';
 
 export const newAsk = (sent: Sent | null = null) => ({ link: '', song: '', singer: '', cover: '', lyrics: '', chords: '', sent });
@@ -32,7 +33,7 @@ export { s, draw, drawNow, useStore };
 export let audio: HTMLAudioElement;
 
 export const song = (id: string) => s.songs.find((x) => x.id === id)!;
-export const colour = (who: string[]) => (who[0] === EVERYONE ? 'coconut' : COLOURS[Math.max(0, s.singers.indexOf(who[0])) % COLOURS.length]);
+export const colour = (who: string[]): HeadColour => (who[0] === EVERYONE ? 'coconut' : COLOURS[Math.max(0, s.singers.indexOf(who[0])) % COLOURS.length]);
 export const staging = () => s.screen === 'party' && !!s.cur;
 
 // ---------------------------------------------------------------- remembering
@@ -65,7 +66,7 @@ export function setSingers(singers: string[]) {
   s.singers = singers;
   s.singersUntil = singersExpireAt();
   s.picked = s.picked.filter((p) => p === EVERYONE || singers.includes(p));
-  if (!s.picked.length) s.picked = startingPick(singers);
+  if (!s.picked.length) s.picked = [EVERYONE];
   save();
 }
 
@@ -97,13 +98,16 @@ export function closeLineup() {
 
 export function openSong(id: string | null) {
   forgetOldSingers();
-  Object.assign(s, { open: id, picked: startingPick(s.singers), newName: '' });
+  Object.assign(s, { open: id, picked: [EVERYONE], newName: '' });
 }
 
+// A song is always for someone: with nobody else chosen, it's for everyone.
 export function pick(name: string) {
-  if (s.picked.includes(name)) s.picked = s.picked.filter((p) => p !== name);
-  else if (name === EVERYONE) s.picked = [EVERYONE];
-  else s.picked = [...s.picked.filter((p) => p !== EVERYONE), name];
+  if (name === EVERYONE) s.picked = [EVERYONE];
+  else if (s.picked.includes(name)) {
+    s.picked = s.picked.filter((p) => p !== name);
+    if (!s.picked.length) s.picked = [EVERYONE];
+  } else s.picked = [...s.picked.filter((p) => p !== EVERYONE), name];
   draw();
 }
 

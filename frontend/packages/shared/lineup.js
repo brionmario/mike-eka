@@ -7,9 +7,6 @@ export const SINGER_HOURS = 12;
 
 export const singersExpireAt = (now = Date.now()) => now + SINGER_HOURS * 60 * 60 * 1000;
 
-// Who a song is for before anyone chooses: everyone, unless there are singers to pick from.
-export const startingPick = (singers) => (singers.length ? [] : [EVERYONE]);
-
 // Take turns: nobody gets a second song until everyone waiting has had a first.
 export function takeTurns(queue, current) {
   const had = {};

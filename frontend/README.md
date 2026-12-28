@@ -60,7 +60,7 @@ songs without building.
 
 Add who's singing with the **Line-up** button in the header, or type a new name while
 adding a song. The names stay in that browser for 12 hours after the last change
-to them (`SINGER_HOURS` in `packages/shared/lineup.js`). With no singers, a new song starts
+to them (`SINGER_HOURS` in `packages/shared/lineup.js`). A new song starts
 with **Everyone** chosen.
 
 ## Put it on GitHub

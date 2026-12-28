@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { collectSongs } from '@mike-eka/shared/songs.mjs';
 import { addSongs } from '../publish.mjs';
-import { SINGER_HOURS, names, singersExpireAt, startingPick, takeTurns } from '@mike-eka/shared/lineup.js';
+import { SINGER_HOURS, names, singersExpireAt, takeTurns } from '@mike-eka/shared/lineup.js';
 import { issueLink, toRequest, youtubeId } from '@mike-eka/shared/requests.js';
 import { matches } from '@mike-eka/shared/search.js';
 import { activeLine, chordsAt, credit, parseSheet, singingTime } from '@mike-eka/shared/sheet.js';
@@ -43,9 +43,7 @@ test('taking turns puts first songs before second songs', () => {
   assert.equal(names(['A', 'B', 'C']), 'A, B & C');
 });
 
-test('a song is for everyone until there are singers to choose from', () => {
-  assert.deepEqual(startingPick([]), ['Everyone']);
-  assert.deepEqual(startingPick(['Nuwan']), []);
+test('singers are remembered for a while', () => {
   assert.equal(singersExpireAt(1000), 1000 + SINGER_HOURS * 3600000);
 });
 
