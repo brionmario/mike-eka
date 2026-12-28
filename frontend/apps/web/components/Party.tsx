@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { names } from '@mike-eka/shared/lineup.js';
 import logo from '@mike-eka/shared/assets/logo.svg';
-import { begin, fullScreen, keepAwake, openLineup, passTheMic, s, staging, start, unlockSound, useStore } from '@/lib/party';
+import { begin, fullScreen, goHome, keepAwake, keepHistory, openLineup, passTheMic, s, staging, start, unlockSound, useStore } from '@/lib/party';
 import { Book } from './Book';
 import { Dock } from './Dock';
 import { Lineup, LineupButton } from './Lineup';
@@ -35,6 +35,8 @@ export function Party() {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  useEffect(keepHistory);
+
   // The styles look at the page as a whole.
   useBeforePaint(() => {
     document.body.classList.toggle('staging', on);
@@ -47,7 +49,12 @@ export function Party() {
     <>
       <div id="party" hidden={s.screen === 'next'}>
         <header id="top">
-          <img className="logo" src={logo.src} alt="Mike Eka, මයික් එක" />
+          <a className="home" href="./" aria-label="Mike Eka, home" onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return; // a new tab or window
+            e.preventDefault();
+            goHome();
+            scrollTo(0, 0);
+          }}><img className="logo" src={logo.src} alt="" /></a>
           <LineupButton onClick={openLineup} />
           {process.env.STUDIO_URL && <a className="btn quiet" href={process.env.STUDIO_URL} style={{ display: 'flex', alignItems: 'center', textDecoration: 'none' }}>Studio</a>}
           {canFill && <button className="btn quiet" id="fullscreen" type="button" onClick={fullScreen}>Full screen</button>}

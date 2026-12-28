@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type MouseEvent } from 'react';
 import icon from '@mike-eka/shared/assets/icon.svg';
 import { bringBackTyped, chooseFile, importSubs, isSubs, keepTyped, openAdd, readDraft } from '@/lib/adding';
 import { focusCell, nudge, save, setTapping, shift, singable, step, tap, undo } from '@/lib/editor';
@@ -72,9 +72,11 @@ function Top() {
   const now = s.jobs.find((j) => j.state === 'running');
   const waiting = s.jobs.filter((j) => j.state === 'waiting').length;
   const leave = async (to: string) => { if (await save()) location.href = to; };
+  const toParty = { href: s.dashboard, onClick: (e: MouseEvent) => { if (s.dirty) { e.preventDefault(); leave(s.dashboard); } } };
+  const logo = <img src={icon.src} alt="Mike Eka" width="28" height="28" />;
   return (
     <header className="top">
-      <img src={icon.src} alt="Mike Eka" width="28" height="28" />
+      {s.dashboard ? <a className="home" title="Back to party" {...toParty}>{logo}</a> : logo}
       <h1>Studio</h1>
       <p className="song-name">{s.open ? s.title || s.open.id : ''}</p>
       <p className="status">{now && `${now.title}: ${doing(now)}${waiting ? `, ${waiting} waiting` : ''}`}</p>
@@ -82,7 +84,7 @@ function Top() {
       <button className="b" id="undo" type="button" title="Undo (⌘Z)" disabled={!s.past.length} onClick={press(undo)}>Undo</button>
       <button className="b" id="save" type="button" title={PUBLIC ? 'Save in this browser (⌘S)' : 'Save (⌘S)'} disabled={!s.dirty} onClick={() => save()}>{s.open && !s.dirty ? 'Saved' : 'Save'}</button>
       <button className="b" id="help" type="button" title="Shortcuts (?)" onClick={() => { s.help = true; draw(); }}>Shortcuts</button>
-      {s.dashboard && <a className="b" href={s.dashboard} onClick={(e) => { if (s.dirty) { e.preventDefault(); leave(s.dashboard); } }}>Back to party</a>}
+      {s.dashboard && <a className="b" {...toParty}>Back to party</a>}
       {!PUBLIC && <button className="b main" id="sing" type="button" disabled={!ok || !s.dashboard}
         title={ok ? 'Save, and open this song on the party screen' : 'Time at least one line first'}
         onClick={() => leave(`${s.dashboard}/?song=${encodeURIComponent(s.open!.id)}`)}>Sing it</button>}

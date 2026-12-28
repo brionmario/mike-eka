@@ -6,7 +6,7 @@ import { matches } from '@mike-eka/shared/search.js';
 import { credit } from '@mike-eka/shared/sheet.js';
 import { addToPlaylist, closeAsk, closePanel, colour, commitName, draw, drawNow, openAsk, openLineup, openSong, pick, s, surprise, type Song } from '@/lib/party';
 import { Ask, Requests } from './Ask';
-import { Head, Icon } from './bits';
+import { BackButton, Head, Icon } from './bits';
 import { LineupButton } from './Lineup';
 
 const TAGS: Record<string, string> = { party: 'Party', slow: 'Slow', duet: 'Duets' };
@@ -48,12 +48,10 @@ export function Book({ hidden }: { hidden: boolean }) {
         </div>
       ) : (
         <div id="ask-view">
+          <BackButton onClick={closeAsk}>Back to songs</BackButton>
           <Ask />
           <div>
-            <div className="panel-head">
-              <h2>On the way</h2>
-              <button className="btn quiet" type="button" onClick={closeAsk}>Back to songs</button>
-            </div>
+            <h2>On the way</h2>
             <div className="requests" aria-live="polite"><Requests /></div>
           </div>
         </div>

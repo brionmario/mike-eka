@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { activeLine, credit, singingTime } from '@mike-eka/shared/sheet.js';
 import { layOutLyric, showCount, showNext } from '@mike-eka/shared/stage.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
-import { audio, s, song, type Line, type Song } from '@/lib/party';
+import { audio, goHome, s, song, type Line, type Song } from '@/lib/party';
+import { BackButton } from './bits';
 
 // The lyrics follow the music on every frame and are placed by measuring, so
 // they're drawn straight into the page. React only makes the empty frame.
@@ -29,6 +30,7 @@ export function Stage() {
   }, []);
   return (
     <section id="stage" aria-label="Lyrics" ref={box}>
+      <BackButton onClick={goHome}>Back to songs</BackButton>
       <div className="frame">
         <p className="section" id="section" />
         <p className="part-next" id="part-next" hidden />

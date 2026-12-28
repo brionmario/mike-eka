@@ -231,12 +231,53 @@ export function singLater() {
 
 // Safari only lets a page start sound later if a tap started it once before.
 export function unlockSound() {
-  if (audio.src) audio.play().then(() => { if (s.screen === 'next') { audio.pause(); audio.currentTime = 0; } }).catch(() => {});
+  if (audio.src) audio.play().then(() => { if (!s.cur) { audio.pause(); audio.currentTime = 0; } }).catch(() => {});
 }
 
-export function toSongs() {
-  Object.assign(s, { screen: 'party', view: 'songs' });
+// ---------------------------------------------------------------- finding the way back
+
+// Home is the songbook and the playlist. A song that's on goes back to the front.
+export function goHome() {
+  audio?.pause();
+  Object.assign(s, {
+    queue: s.cur ? [s.cur, ...s.queue] : s.queue, cur: null, prev: null, screen: 'party', panel: null, view: 'songs',
+    q: '', filter: 'all', open: null, lineup: false, left: WAIT, held: false, note: '',
+  });
+  save();
   draw();
+}
+
+// The browser's Back button works too: leaving home adds one step to its history,
+// and coming home by any other way takes that step off again.
+type Place = 'ask' | 'sing' | null;
+const place = (): Place => (s.cur || s.screen === 'next' ? 'sing' : s.view === 'ask' ? 'ask' : null);
+const stepped = (): Place => history.state?.place || null;
+let leaving = false;
+
+export function keepHistory() {
+  if (leaving || !s.loaded) return;
+  const now = place();
+  if (now && !stepped()) history.pushState({ place: now }, '');
+  else if (now && now !== stepped()) history.replaceState({ place: now }, '');
+  else if (!now && stepped()) { leaving = true; history.back(); }
+}
+
+function onHistory() {
+  if (leaving) {
+    leaving = false;
+    keepHistory();
+    return;
+  }
+  const to = stepped();
+  if (to === place()) return;
+  if (!to) {
+    // What's open on top closes first, and the song goes on.
+    if (s.lineup) closeLineup();
+    else if (staging() && s.panel) closePanel();
+    else goHome();
+  } else if (to === 'ask') openAsk();
+  else if (s.queue.length) passTheMic(null);
+  else keepHistory();
 }
 
 export function togglePanel(panel: 'book' | 'line') {
@@ -305,6 +346,7 @@ export async function start() {
   audio.addEventListener('error', didNotLoad);
   for (const type of ['play', 'pause']) audio.addEventListener(type, () => { s.playing = !audio.paused; draw(); });
   document.addEventListener('keydown', onKey);
+  addEventListener('popstate', onHistory);
   document.addEventListener('visibilitychange', keepAwake);
   try {
     const res = await fetch('songs.json');

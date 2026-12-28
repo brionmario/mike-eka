@@ -40,4 +40,8 @@ export const Icon = ({ size, box, path, cls }: { size: number; box: number; path
   <svg aria-hidden="true" className={cls} width={size} height={size} viewBox={`0 0 ${box} ${box}`}><path d={path} /></svg>
 );
 
+export const BackButton = ({ children, onClick, cls = '' }: { children: string; onClick: () => void; cls?: string }) => (
+  <button type="button" className={`btn back ${cls}`} onClick={onClick}><Icon size={24} box={24} path="M20 12H5M11 5L4 12L11 19" />{children}</button>
+);
+
 export const CROSS = 'M6 6L18 18M18 6L6 18';

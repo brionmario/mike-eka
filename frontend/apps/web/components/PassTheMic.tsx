@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { names } from '@mike-eka/shared/lineup.js';
 import { credit } from '@mike-eka/shared/sheet.js';
 import mike from '@mike-eka/shared/assets/mike-big.svg';
-import { WAIT, begin, colour, draw, load, s, singLater, song, surprise, toSongs, unlockSound, type Song } from '@/lib/party';
-import { Head } from './bits';
+import { WAIT, begin, colour, draw, goHome, load, s, singLater, song, surprise, unlockSound, type Song } from '@/lib/party';
+import { BackButton, Head } from './bits';
 
 const size = (big: string, small: string) => ({ '--size': big, '--size-small': small }) as CSSProperties;
 
@@ -22,6 +22,7 @@ export function PassTheMic() {
   return (
     <main id="next" ref={box}>
       <div className="next-text">
+        <BackButton onClick={goHome}>Back to songs</BackButton>
         <div id="clap">{s.prev && <span>අත්පුඩි! That was {names(s.prev)}.</span>}</div>
         {up ? (
           <div key="up">
@@ -40,7 +41,7 @@ export function PassTheMic() {
             <h1 lang="si" style={size('8vw', '13vw')}>ඊළඟට කවුද?</h1>
             <p className="up-song">The playlist is empty. Who’s taking the mic?</p>
             <div className="row">
-              <button type="button" className="btn dark" onClick={toSongs}>Pick a song</button>
+              <button type="button" className="btn dark" onClick={goHome}>Pick a song</button>
               <button type="button" className="btn outline" onClick={() => { surprise(); if (s.queue[0]) load(s.queue[0]); unlockSound(); }}>Surprise us</button>
             </div>
           </div>
@@ -50,7 +51,7 @@ export function PassTheMic() {
             <>
               {s.queue.length > 1 && <span>Then</span>}
               {s.queue.slice(1, 4).map((e) => <span className="pill" key={e.n}><Head c={colour(e.who)} />{names(e.who)}</span>)}
-              <button type="button" className="btn text" onClick={toSongs}>Change the playlist</button>
+              <button type="button" className="btn text" onClick={goHome}>Change the playlist</button>
             </>
           )}
         </div>
