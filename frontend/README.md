@@ -1,0 +1,115 @@
+# Frontend
+
+The party site and the studio, as two Next.js apps that share one package.
+
+```
+apps/web/          the party site, published to GitHub Pages
+apps/studio/       the studio, only ever run on this computer
+packages/shared/   song sheets, search, line-up, stage drawing, styles, pictures
+run.mjs            starts both apps and the converter
+publish.mjs        builds the public site into ../_site/
+```
+
+## Run it on this computer
+
+Once, and again after an update:
+
+```bash
+npm ci
+```
+
+Then, from this folder:
+
+```bash
+npm start
+```
+
+The party is at <http://localhost:4173> and the studio at
+<http://localhost:4174>. <kbd>Ctrl</kbd><kbd>C</kbd> stops everything. While
+changing the code, `npm run dev` shows each change as you save it. `PORT` and
+`STUDIO_PORT` in front use other ports.
+
+Party keys: <kbd>Space</kbd> play or pause, <kbd>N</kbd> next singer,
+<kbd>F</kbd> full screen.
+
+The studio needs `../backend/setup.sh` to have been run. Without it the party
+still works, and the studio page says what to do.
+
+## Publish
+
+```bash
+npm run publish:site
+```
+
+This writes plain files to `../_site/`. They hold only the songs in
+`../tracks/` that are ready and have permission, and nothing from the
+studio; a test checks that. The address comes from `GITHUB_REPOSITORY`, or from
+`BASE_PATH` (`/` for a domain of your own). `npm run check:songs` checks the
+songs without building.
+
+## Line-up
+
+Add who's singing with the **Line-up** button in the header, or type a new name while
+adding a song. The names stay in that browser for 12 hours after the last change
+to them (`SINGER_HOURS` in `packages/shared/lineup.js`). With no singers, a new song starts
+with **Everyone** chosen.
+
+## Put it on GitHub
+
+Push the whole `mike-eka` folder to a repository, then once:
+
+```bash
+./frontend/tools/setup-github.sh owner/repo
+```
+
+It makes the labels, lets Actions open pull requests, turns on GitHub Pages and
+creates the Audio inbox. Pages is free for public repositories.
+
+## How a song gets in
+
+1. Someone uses **Request a song** on the site. GitHub opens with a filled-in issue.
+   The original artist, cover artist, lyrics and chords are optional. Lyrics or
+   chords too long for a link get a **Copy** button to paste them in on GitHub.
+   The form is `.github/ISSUE_TEMPLATE/song-request.yml`. Its ids and labels must match
+   `packages/shared/requests.js` and `.github/scripts/new-song.mjs`.
+2. A maintainer puts a recording they're allowed to use in the **Audio inbox**
+   (Releases, then edit the draft), named after the request: `12.mp3` for #12.
+3. They add the `accepted` label to the issue.
+4. A pull request opens for the song, with any lyrics and chords from the request
+   in its song sheet, and CI strips the vocals and adds the track.
+5. Someone adds the words and timing to `songs/<id>.txt`. With the
+   pull request's branch on your computer, the studio opens it straight from
+   `tracks/`.
+6. They fill in `permission` in `tracks/<id>.json`, and merge.
+
+The site publishes a song only when it has a track, timed words and a
+`permission` note. If the recording wasn't in the inbox in time, add it and put
+the `convert` label on the pull request.
+
+If someone other than the original singer is singing, add `"cover": "Their name"`.
+
+`tags` can be any of `party`, `slow` and `duet`.
+
+## Size
+
+A four-minute track is about 5 MB and GitHub Pages allows 1 GB, so there is room
+for roughly 200 songs.
+
+## How it fits together
+
+- The studio page only talks to its own server, which passes `/api/` on to the
+  Python converter after checking that the request came from the studio page.
+- Files named `*.local.ts` are routes that exist only on this computer.
+- Each app keeps its state in one object and redraws when an action calls
+  `draw()` (`packages/shared/store.ts`). Lyrics and the waveform change many
+  times a second, so they're drawn straight into the page.
+
+## Tests
+
+```bash
+npm test
+```
+
+```bash
+npm run typecheck
+```

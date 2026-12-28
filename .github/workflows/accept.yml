@@ -1,0 +1,70 @@
+# The `accepted` label on a song request opens its pull request and makes its track.
+name: Accept a song
+on:
+  issues:
+    types: [labeled]
+permissions: {}
+concurrency:
+  group: accept-${{ github.event.issue.number }}-${{ github.event.label.name }}
+jobs:
+  open:
+    if: github.event.label.name == 'accepted' && !github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      branch: song/${{ steps.song.outputs.id }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - id: song
+        run: node .github/scripts/new-song.mjs
+      - name: Open the pull request
+        env:
+          ID: ${{ steps.song.outputs.id }}
+          TITLE: ${{ steps.song.outputs.title }}
+        run: |
+          if git ls-remote --exit-code --heads origin "song/$ID" >/dev/null; then
+            echo "song/$ID is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "song/$ID"
+          git add "songs/$ID.txt" "tracks/$ID.json"
+          git commit -m "Add song request #$NUMBER"
+          git push origin "song/$ID"
+          cat > "$RUNNER_TEMP/body.md" <<END
+          Closes #$NUMBER
+
+          - [ ] The track is in \`tracks/$ID.mp3\`. If it's missing, put \`$NUMBER.mp3\` in the Audio inbox and add the \`convert\` label here.
+          - [ ] Every line in \`songs/$ID.txt\` has its words and time.
+          - [ ] \`permission\` in \`tracks/$ID.json\` says who allowed this song to be published.
+          END
+          gh pr create --head "song/$ID" --title "Song: $TITLE" --body-file "$RUNNER_TEMP/body.md"
+      - name: Say what went wrong
+        if: failure()
+        env:
+          PROBLEM: ${{ steps.song.outputs.problem || 'Opening the pull request didn’t work. The Actions tab says why.' }}
+        run: |
+          gh issue comment "$NUMBER" --body "$PROBLEM"
+          gh issue edit "$NUMBER" --remove-label accepted
+  track:
+    needs: open
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: ./.github/workflows/convert.yml
+    with:
+      branch: ${{ needs.open.outputs.branch }}

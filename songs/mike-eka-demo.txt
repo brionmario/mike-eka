@@ -1,0 +1,37 @@
+title: Mike Eka demo
+artist: Mike Eka
+audio: ../audio/mike-eka-demo.mp3
+background: mike-eka.png
+---
+
+# A short tune made for the dashboard, so there's something to try it with.
+
+[0:00] Intro
+D A Bm G
+
+[0:09.6] Verse
+D       A
+මයික් එක ගන්න,
+
+[0:14.4]
+Bm       G
+සිංදුවක් කියන්න
+
+[0:19.2] Chorus
+D      A
+හැමෝම එකතු වෙලා
+
+[0:24]
+Bm     G
+අපි දැන් කියමු
+
+[0:28.8] Break
+D A Bm G
+
+[0:38.4] Chorus
+D      A
+හැමෝම එකතු වෙලා
+
+[0:43.2]
+Bm     G
+අපි දැන් කියමු

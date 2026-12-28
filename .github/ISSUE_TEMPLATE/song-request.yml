@@ -1,0 +1,40 @@
+name: Request a song
+description: Ask for a song to be added to the songbook
+title: "Song: "
+labels: [song-request]
+body:
+  # The party site fills these in by id (frontend/packages/shared/requests.js), and
+  # .github/scripts/new-song.mjs reads them back by label. Change all three together.
+  - type: input
+    id: youtube
+    attributes:
+      label: YouTube link
+      placeholder: https://www.youtube.com/watch?v=...
+    validations:
+      required: true
+  - type: input
+    id: song
+    attributes:
+      label: Song name
+    validations:
+      required: true
+  - type: input
+    id: singer
+    attributes:
+      label: Original artist
+  - type: input
+    id: cover
+    attributes:
+      label: Cover artist
+      description: If someone else sings this recording
+  - type: textarea
+    id: lyrics
+    attributes:
+      label: Lyrics
+      render: text
+  - type: textarea
+    id: chords
+    attributes:
+      label: Chords
+      description: A chord sheet, with the chords above the words
+      render: text

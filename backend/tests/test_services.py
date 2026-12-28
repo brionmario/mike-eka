@@ -1,0 +1,397 @@
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+from backend.services import conversion, downloads, separation, videos
+from backend.services.jobs import Jobs
+from backend.services.problems import Problem
+from backend.services.project import Project, file_name, safe_join
+from backend.services.sheets import Sheets, count, slug
+
+
+class FakeRunner:
+    """Stands in for ffmpeg and Demucs: writes the files they would."""
+
+    def __init__(self, fail=""):
+        self.fail, self.log, self.commands = fail, "", []
+
+    def run(self, cmd, on_line=None):
+        self.commands.append(cmd)
+        if self.fail and self.fail in cmd:
+            return 1
+        if "demucs" in cmd:
+            out = os.path.join(cmd[cmd.index("-o") + 1], cmd[cmd.index("-n") + 1], "song")
+            os.makedirs(out)
+            for stem in ("vocals", "no_vocals"):
+                open(os.path.join(out, stem + ".wav"), "w").close()
+            for line in ("a bag of 2 models", "model.safetensors: 90%|# | 9M/10M", " 50%|# | [1seconds/s]",
+                         "100%|# | [1seconds/s]", "  0%| | [?seconds/s]", " 50%|# | [1seconds/s]"):
+                on_line(line)
+        elif cmd[0] == "ffmpeg":
+            with open(cmd[-1], "w") as fh:
+                fh.write(os.path.basename(cmd[cmd.index("-i") + 1]))
+        return 0
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.p = Project(tmp.name)
+        for d in (self.p.songs, self.p.audio, self.p.published):
+            os.makedirs(d)
+        self.sheets = Sheets(self.p)
+
+    def put(self, folder, name, text="x"):
+        with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
+            fh.write(text)
+
+
+class Naming(Case):
+    def test_sinhala_titles_get_their_own_sheets(self):
+        first = self.sheets.create("මල් පිපිලා", "A", "a.mp3")
+        second = self.sheets.create("සඳ කිඳුරු", "B", "b.mp3")
+        self.assertEqual((first, second), ("song", "song-2"))
+        self.assertIn("title: මල් පිපිලා\n", self.sheets.read(first)[0])
+
+    def test_never_replaces_a_sheet(self):
+        self.put(self.p.songs, "my-song.txt", "precious")
+        self.assertEqual(self.sheets.create("My Song!", "", "x.mp3"), "my-song-2")
+        self.assertEqual(self.sheets.read("my-song")[0], "precious")
+
+    def test_a_title_cannot_add_lines_or_folders(self):
+        text = self.sheets.read(self.sheets.create("a\naudio: ../../x", "b\n---", "x.mp3"))[0]
+        self.assertEqual(text.split("\n")[0], "title: a audio: ../../x")
+        self.assertEqual(slug("../../etc"), "etc")
+        self.assertEqual(file_name("../a/b:c"), "a b c")
+        self.assertLessEqual(len(file_name("මල්" * 200).encode()), 170)
+        for bad in ("", "../x", ".hidden", "a/b", "x\0"):
+            with self.assertRaises(Problem):
+                safe_join("/tmp", bad)
+
+
+class SheetFiles(Case):
+    def test_counts_untimed_lines(self):
+        self.assertEqual(count("title: x\n---\n[0:01] V\nhi\n\n[--:--]\nyo\n[0:09] Outro\n"), {"words": 2, "timed": 1})
+
+    def test_a_missing_track_is_never_swapped_for_another(self):
+        self.put(self.p.audio, "other - instrumental.mp3")
+        self.assertEqual(self.sheets.track("mine", "audio: ../audio/mine.mp3\n---\n"), (None, "mine.mp3"))
+        self.put(self.p.published, "mine.mp3")
+        self.assertTrue(self.sheets.track("mine", "audio: ../audio/mine.mp3\n---\n")[0].endswith("tracks/mine.mp3"))
+
+    def test_saving_over_someone_elses_change_is_refused(self):
+        self.put(self.p.songs, "a.txt", "one")
+        _, version = self.sheets.read("a")
+        newer = self.sheets.save("a", "two", version)
+        with self.assertRaises(Problem) as e:
+            self.sheets.save("a", "three", version)
+        self.assertEqual(e.exception.kind, "conflict")
+        self.sheets.save("a", "three", newer)
+
+
+class Covers(Case):
+    def test_both_singers_are_kept_on_their_own_lines(self):
+        plain = self.sheets.create("a", "A", "x.mp3")
+        self.assertNotIn("cover", self.sheets.read(plain)[0])
+        nasty = self.sheets.create("b", "නුවන්\ncover: no", cover="සඳ Band\r\naudio: evil\n---\n", words="[--:--]\nla\n")
+        self.sheets.set_track(nasty, "b.mp3")
+        text = self.sheets.read(nasty)[0]
+        self.assertEqual(text.splitlines()[:6], [
+            "title: b", "artist: නුවන් cover: no", "cover: සඳ Band audio: evil ---", "audio: ../audio/b.mp3", "background: dusk", "---"])
+        self.assertEqual([x["cover"] for x in self.sheets.all()], ["", "සඳ Band audio: evil ---"])
+        long = self.sheets.create("c", "", cover="x" * 500)
+        self.assertIn(f"cover: {'x' * 120}\n", self.sheets.read(long)[0])
+
+    def test_the_video_names_both(self):
+        from backend.services.renderer import credit
+        self.assertEqual(credit({"artist": "A", "cover": "B"}), "A, cover by B")
+        self.assertEqual([credit({"artist": "A"}), credit({"cover": "B"}), credit({})], ["A", "cover by B", ""])
+
+
+class Waiting(Case):
+    """Sheets that have their words before their track."""
+
+    def test_the_track_is_filled_in_and_nothing_else_moves(self):
+        song = self.sheets.create("මල්", "A", words="[--:--]\nD\nශ්\u200dරී\n---\naudio: x\n")
+        before = self.sheets.read(song)[0]
+        self.assertNotIn("audio: ../", before)
+        self.assertEqual(self.sheets.track(song, before), (None, ""))
+        self.sheets.set_track(song, "a.mp3")
+        after = self.sheets.read(song)[0]
+        self.assertEqual(after, before.replace("artist: A\n", "artist: A\naudio: ../audio/a.mp3\n"))
+        self.sheets.set_track(song, "b.mp3")
+        self.assertEqual(self.sheets.read(song)[0], after.replace("a.mp3", "b.mp3"))
+
+    def test_editing_while_it_converts(self):
+        song = self.sheets.create("a", "", words="[--:--]\none\n")
+        text, version = self.sheets.read(song)
+        self.sheets.set_track(song, "a.mp3")
+        version = self.sheets.save(song, text.replace("one", "two"), version)
+        saved = self.sheets.read(song)[0]
+        self.assertIn("audio: ../audio/a.mp3\n", saved)
+        self.assertIn("two", saved)
+        self.sheets.save(song, text.replace("one", "three"), version)
+        with self.assertRaises(Problem):
+            self.sheets.save(song, "x", version)
+
+    def test_converting_for_a_sheet(self):
+        song = self.sheets.create("a", "", words="[--:--]\none\n")
+        for fail in ("-vn", ""):
+            run = lambda: conversion.convert(self.p, self.sheets, FakeRunner(fail=fail), lambda *_: None,  # noqa: E731
+                                             title="a", artist="", source="a.mp3", song=song)
+            if fail:
+                self.assertRaises(Problem, run)
+                self.assertIn("one", self.sheets.read(song)[0])
+            else:
+                self.assertEqual(run(), song)
+        text = self.sheets.read(song)[0]
+        self.assertTrue(self.sheets.track(song, text)[0].endswith("a - instrumental.mp3"))
+        self.assertEqual(count(text), {"words": 1, "timed": 0})
+        self.assertEqual(os.listdir(self.p.songs), ["a.txt"])
+
+
+class Separation(Case):
+    def separate(self, runner=None, **kw):
+        folder = self.p.work_folder()
+        return separation.separate(self.p, "in.mp3", "මල්", folder, runner or FakeRunner(), **kw)
+
+    def test_never_replaces_a_track(self):
+        self.put(self.p.audio, "මල් - instrumental.mp3", "precious")
+        self.assertEqual(self.separate(), "මල් 2 - instrumental.mp3")
+        with open(os.path.join(self.p.audio, "මල් - instrumental.mp3")) as fh:
+            self.assertEqual(fh.read(), "precious")
+
+    def test_saves_the_right_sound_in_each_file(self):
+        self.separate()
+        got = {}
+        for f in os.listdir(self.p.audio):
+            with open(os.path.join(self.p.audio, f)) as fh:
+                got[f] = fh.read()
+        self.assertEqual(got, {"මල් - instrumental.mp3": "no_vocals.wav", "මල් - vocals only.mp3": "vocals.wav",
+                               "මල් - original.mp3": "song.wav"})
+
+    def test_progress_runs_across_several_models(self):
+        seen = []
+        phases = []
+        self.separate(progress=lambda phase, part: (
+            phases.append(phase), seen.append(part) if phase == "Removing the vocals" else None))
+        self.assertIn("Downloading the vocal remover, first time only", phases)
+        self.assertEqual(seen, sorted(seen))
+        self.assertEqual(seen[-1], 0.75)
+
+    def test_a_bad_file_is_explained_and_leaves_nothing(self):
+        with self.assertRaises(Problem) as e:
+            conversion.convert(self.p, self.sheets, FakeRunner(fail="-vn"), lambda *_: None,
+                               title="x", artist="", source="bad.mp3")
+        self.assertIn("no sound we can read", str(e.exception))
+        self.assertEqual((os.listdir(self.p.audio), os.listdir(self.p.songs), os.listdir(self.p.work)), ([], [], []))
+
+    def test_a_converted_song_opens_with_its_own_track(self):
+        song = conversion.convert(self.p, self.sheets, FakeRunner(), lambda *_: None, title="මල්", artist="", source="a.mp3")
+        track, _ = self.sheets.track(song, self.sheets.read(song)[0])
+        self.assertTrue(os.path.isfile(track))
+        self.assertTrue(self.sheets.original(track))
+
+
+class Links(unittest.TestCase):
+    def test_only_youtube_videos(self):
+        good = "https://www.youtube.com/watch?v=MikeEka_LK1"
+        for link in ("youtu.be/MikeEka_LK1?si=x", "https://music.youtube.com/watch?list=a&v=MikeEka_LK1"):
+            self.assertEqual(downloads.youtube_link(link), good)
+        for link in ("", "--exec=x", "file:///etc/passwd", "https://evil.example/?u=youtube.com/watch?v=MikeEka_LK1"):
+            with self.assertRaises(Problem):
+                downloads.youtube_link(link)
+
+    def test_a_failed_download_is_explained(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(Problem) as e:
+            downloads.fetch("https://x", d, FakeRunner(fail="yt_dlp"))
+        self.assertEqual(e.exception.kind, "download")
+
+    def test_the_download_can_run_javascript(self):
+        runner = FakeRunner(fail="yt_dlp")
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(Problem):
+            downloads.fetch("https://x", d, runner)
+        cmd = runner.commands[0]
+        self.assertEqual(cmd[:3], [sys.executable, "-m", "yt_dlp"])
+        self.assertEqual(cmd[cmd.index("--js-runtimes") + 1], "node")
+        self.assertEqual(cmd[-2:], ["--", "https://x"])
+        for flag in ("--cookies", "--cookies-from-browser", "--username", "--proxy", "--geo-verification-proxy", "--xff"):
+            self.assertNotIn(flag, cmd)
+
+    def test_each_failure_says_what_to_do(self):
+        old = ("WARNING: [youtube] [jsc] Error solving 2 challenge requests using \"deno\" provider: Error running deno\n"
+               "WARNING: [youtube] x: Signature solving failed: Some formats may be missing.\n"
+               "WARNING: [youtube] x: n challenge solving failed: Some formats may be missing.\n")
+        refused = "ERROR: unable to download video data: HTTP Error 403: Forbidden\n"
+        for log, start in (
+            (old + refused, "The YouTube downloader is out of date"),
+            ("WARNING: [youtube] No supported JavaScript runtime could be found.\n" + refused, "The YouTube downloader is out"),
+            ("/x/python: No module named yt_dlp\n", "The YouTube downloader isn't installed"),
+            (refused, "YouTube refused"),
+            ("ERROR: [youtube] x: Sign in to confirm you\u2019re not a bot. Use --cookies\n", "YouTube refused"),
+            ("ERROR: [youtube] x: Unable to download API page: HTTP Error 429: Too Many Requests\n", "YouTube refused"),
+            ("ERROR: [youtube] x: Unable to download webpage: Failed to resolve 'www.youtube.com' ([Errno 8] nodename nor "
+             "servname provided, or not known)\n", "There's no internet"),
+            (old + "ERROR: [youtube] x: Private video. Sign in if you've been granted access\n", "That video is private"),
+            ("ERROR: [youtube] x: Video unavailable. This video is private\n", "That video is private"),
+            ("ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate\n", "That video is private"),
+            ("ERROR: [youtube] x: The uploader has not made this video available in your country\n", "That video is private"),
+            ("ERROR: [youtube] x: Video unavailable\n", "That video isn't available"),
+            ("ERROR: [youtube] x: This video has been removed by the uploader\n", "That video isn't available"),
+            ("ERROR: something new\n", "The song didn't download"),
+            ("", "The song didn't download"),
+        ):
+            message = downloads.explain(log)
+            self.assertTrue(message.startswith(start), (log, message))
+            self.assertIn("a file you already have", message)
+
+    def test_details_start_with_the_error(self):
+        from backend.services.jobs import tidy
+        dump = "requests = [" + "\\x00\\x01" * 900 + "]"
+        text = tidy(f"one\n\x1b[31mtwo\x1b[0m\x07\n{dump}\nERROR: no\nlast\n")
+        self.assertEqual(text.splitlines()[:3], ["ERROR: no", "one", "two"])
+        self.assertLess(max(map(len, text.splitlines())), 250)
+        self.assertLess(len(tidy("line\n" * 500).splitlines()), 20)
+        self.assertEqual(tidy(""), "")
+
+
+class Queue(Case):
+    def setUp(self):
+        super().setUp()
+        self.jobs = Jobs(self.p.root)
+        self.addCleanup(self.jobs.stop)
+
+    def wait(self, *states):
+        end = time.time() + 10
+        while time.time() < end:
+            now = [j["state"] for j in self.jobs.all()]
+            if now == list(states):
+                return self.jobs.all()
+            time.sleep(0.01)
+        self.fail(f"still {now}")
+
+    def test_one_at_a_time_and_each_gets_its_own_result(self):
+        active, most, lock = [0], [0], threading.Lock()
+
+        def work(name):
+            def go(_runner, _progress):
+                with lock:
+                    active[0] += 1
+                    most[0] = max(most[0], active[0])
+                time.sleep(0.03)
+                with lock:
+                    active[0] -= 1
+                return {"song": name}
+            return go
+
+        for name in "abc":
+            self.jobs.add("convert", name, work(name))
+        done = self.wait("done", "done", "done")
+        self.assertEqual([(j["title"], j["song"]) for j in done], [("a", "a"), ("b", "b"), ("c", "c")])
+        self.assertEqual(most[0], 1)
+
+    def test_a_failed_job_keeps_its_file_and_can_be_retried(self):
+        folder = self.p.work_folder()
+        tries = []
+
+        def work(_runner, _progress):
+            tries.append(os.path.isdir(folder))
+            if len(tries) == 1:
+                raise Problem("No luck.")
+            return {}
+
+        jid = self.jobs.add("convert", "x", work, folder=folder)
+        self.assertEqual(self.wait("failed")[0]["error"], "No luck.")
+        self.jobs.retry(jid)
+        self.wait("done")
+        self.assertEqual(tries, [True, True])
+        self.assertFalse(os.path.exists(folder))
+
+    def test_cancelling_stops_the_program_and_the_next_one_runs(self):
+        jid = self.jobs.add("convert", "slow", lambda runner, _p: {"song": runner.run(["sleep", "30"])})
+        self.jobs.add("convert", "next", lambda *_: {"song": "next"})
+        self.wait("running", "waiting")
+        time.sleep(0.1)
+        self.jobs.dismiss(jid)
+        self.assertEqual(self.wait("done")[0]["song"], "next")
+
+
+class Videos(Case):
+    def test_untimed_lines_stay_out_of_the_video(self):
+        from backend.services.renderer import parse_sheet
+        self.put(self.p.songs, "a.txt", "title: a\n---\n[0:05]\none\n[--:--]\ntwo\n[0:09.5]\nthree\n")
+        _, blocks = parse_sheet(os.path.join(self.p.songs, "a.txt"))
+        self.assertEqual([(b.start, b.lyric) for b in blocks], [(5, "one"), (9.5, "three")])
+
+    def test_a_section_keeps_its_name_when_its_first_line_has_no_time(self):
+        from backend.services.renderer import parse_sheet
+        self.put(self.p.songs, "a.txt", "title: a\n---\n[0:05] Verse\none\n[--:--] Chorus\ntwo\n[0:09.5]\nthree\n[--:--] Solo\n[0:12] Outro\nfour\n")
+        _, blocks = parse_sheet(os.path.join(self.p.songs, "a.txt"))
+        self.assertEqual([(b.start, b.mark) for b in blocks], [(5, "Verse"), (9.5, "Chorus"), (12, "Outro")])
+
+    def test_a_long_line_is_made_to_fit(self):
+        from backend.services import renderer as r
+        draw = r.ImageDraw.Draw(r.Image.new("RGB", (r.W, r.H)))
+        font = r.load_font(r.DEFAULT_LYRIC_FONT, r.SZ_LYRIC, "lyrics")
+        self.assertIs(r.fit(draw, "short", font), font)
+        long = "සිංදුවක් කියන්න " * 9
+        self.assertLessEqual(r.text_w(draw, long, r.fit(draw, long, font)), r.W - 100)
+
+    def test_held_chords_are_chords(self):
+        from backend.services.renderer import is_chord_line
+        self.assertTrue(is_chord_line("Bb - Dm -"))
+        self.assertFalse(is_chord_line("- -"))
+        self.assertFalse(is_chord_line("Bb - then words"))
+
+    def test_up_next_can_be_left_out(self):
+        self.put(self.p.audio, "a.mp3")
+        self.put(self.p.songs, "a.txt", "audio: ../audio/a.mp3\n---\n[0:01]\nhi\n")
+        for up_next in (True, False):
+            runner = mock.Mock(log="", run=mock.Mock(return_value=1))
+            with self.assertRaises(Problem):
+                videos.make(self.p, self.sheets, runner, lambda *_: None, "a", up_next=up_next)
+            self.assertEqual("--no-up-next" in runner.run.call_args[0][0], not up_next)
+
+    def test_a_long_section_name_stays_on_the_picture(self):
+        from backend.services import renderer as r
+        from backend.services.upnext import Cue
+        fonts = [r.load_font(path, 46, "x") for path in (r.DEFAULT_LYRIC_FONT, r.DEFAULT_CHORD_FONT, r.DEFAULT_LYRIC_FONT)]
+        for name in ("Chorus", "හැමෝම එකතු වෙලා කියන කොටස " * 6):
+            cue = Cue(1, "ගමන යනවා", "", name, True, 18, 0)
+            img = r.draw_up_next(r.Image.new("RGB", (r.W, r.H)), cue, fonts)
+            left, top, right, bottom = img.getbbox()
+            self.assertGreaterEqual(left, 60)
+            self.assertLessEqual(right, r.W - 60)
+            self.assertTrue(180 < top < bottom < 280)
+
+    def test_a_waiting_line_is_where_it_will_be_sung(self):
+        from backend.services import renderer as r
+        from backend.services.upnext import Line, up_next
+        fonts = [r.load_font(p, z, "x") for p, z in ((r.DEFAULT_LYRIC_FONT, 86), (r.DEFAULT_CHORD_FONT, 46), (r.DEFAULT_LYRIC_FONT, 46), (r.DEFAULT_CHORD_FONT, 30), (r.DEFAULT_CHORD_FONT, 34), (r.DEFAULT_CHORD_FONT, 110))]
+        bg = r.Image.new("RGB", (r.W, r.H))
+        for words in ("ගමන යනවා", "සිංදුවක් කියන්න " * 9):
+            sung = r.Block(10, "D     A", words.strip(), None)
+            cue = up_next([Line(0, "Intro", None), Line(10, None, words, "D     A")], 2)
+            ink = [r.render_block(bg, b, None, {}, fonts, c).crop((0, 300, r.W, 640)).convert("L").point(lambda v: 255 * (v > 90)).getbbox()
+                   for b, c in ((r.Block(0, None, None, None), cue), (sung, None))]
+            self.assertEqual(ink[0], ink[1])
+
+    def test_a_failed_video_leaves_the_old_one(self):
+        os.makedirs(self.p.videos)
+        self.put(self.p.videos, "a.mp4", "old")
+        self.put(self.p.audio, "a.mp3")
+        self.put(self.p.songs, "a.txt", "audio: ../audio/a.mp3\n---\n[0:01]\nhi\n")
+        runner = mock.Mock(log="", run=mock.Mock(return_value=1))
+        with self.assertRaises(Problem):
+            videos.make(self.p, self.sheets, runner, lambda *_: None, "a")
+        with open(os.path.join(self.p.videos, "a.mp4")) as fh:
+            self.assertEqual(fh.read(), "old")
+
+
+if __name__ == "__main__":
+    unittest.main()

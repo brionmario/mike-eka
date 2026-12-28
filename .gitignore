@@ -1,0 +1,13 @@
+.venv/
+.work/
+audio/
+videos/
+*.mp4
+*.mp3
+*.wav
+__pycache__/
+.DS_Store
+_site/
+
+# Tracks the party site publishes
+!/tracks/*.mp3

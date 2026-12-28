@@ -1,0 +1,78 @@
+import { createStore } from '@mike-eka/shared/store.ts';
+
+export type Line = { t: number | null; chords: string; lyric: string; section: string; notes?: string[]; sure?: boolean; heard?: string };
+export type Row = { id: string; title: string; artist: string; cover: string; track: boolean; words: number; timed: number };
+export type Job = {
+  id: string; kind: 'convert' | 'video'; title: string; song?: string; state: 'waiting' | 'running' | 'done' | 'failed';
+  progress: number; phase?: string; error?: string; details?: string; problem?: string; output?: string;
+};
+export type Open = { id: string; text: string; version: string; track: boolean; wanted: string; original: boolean };
+export type Item = { kind: string; text: string; t: number | null };
+export type List = { name?: string; text?: string; title?: string; touched?: boolean; items: Item[] };
+export type Toast = { text: string; action?: string; go?: () => void };
+export type Panel = 'library' | 'editor' | 'details';
+export type How = 'match' | 'replace' | 'add';
+
+export const newAdd = () => ({ from: 'file' as 'file' | 'link', link: '', title: '', artist: '', cover: '', keep: false, best: false, words: '', chords: '' });
+
+const store = createStore({
+  dashboard: '', songs: [] as Row[], jobs: [] as Job[], presets: {} as Record<string, string[]>, images: [] as string[],
+  q: '', panel: 'library' as Panel, shown: false,
+  // The open song
+  open: null as Open | null, lines: [] as Line[], sel: 0, reveal: 0, title: '', artist: '', cover: '', background: 'dusk',
+  dirty: false, past: [] as { lines: Line[]; sel: number }[], tapping: false, folded: false, timeNext: null as string | null,
+  drag: null as { k: number; to: number; y: number } | null,
+  // The player and timeline
+  which: 'karaoke' as 'karaoke' | 'original', rate: 1, playing: false, duration: 0, peaks: null as Float32Array | null, zoom: 1, width: 0,
+  upNext: true,
+  // Add a song
+  add: newAdd(), adding: false, forSong: null as string | null, file: null as File | null, wantedFile: '', problem: '', sending: false,
+  draft: { lists: [] as List[], lines: [] as Line[], matched: false, problem: '', said: '', any: false, titles: [] as string[] },
+  // Paste words
+  pasting: false, paste: { step: 1, text: '', lists: [] as List[], matched: null as Line[] | null, adding: false, how: null as How | null, said: '', mine: false, one: false },
+  // Everything else
+  toast: null as Toast | null, replacing: null as { text: string; use: () => void } | null, help: false, newer: false, over: false,
+  moved: '', chosen: '',
+});
+
+export const { state: s, draw, drawNow, useStore } = store;
+export const some = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+
+export const focusTable = () => document.getElementById('table')?.focus({ preventScroll: true });
+
+let hide: ReturnType<typeof setTimeout>;
+export function toast(text = '', { action, go, stay = false }: { action?: string; go?: () => void; stay?: boolean } = {}) {
+  clearTimeout(hide);
+  s.toast = text ? { text, action, go } : null;
+  if (text && !stay) hide = setTimeout(toast, 6000);
+  draw();
+}
+// An Undo in the toast is for the last change only, so the next one takes it away.
+export const dropUndo = () => { if (s.toast?.action === 'Undo') toast(); };
+
+export async function api(path: string, { json, body }: { json?: unknown; body?: BodyInit } = {}) {
+  let res: Response;
+  try {
+    res = await fetch(path, json || body ? { method: 'POST', body: body || JSON.stringify(json) } : undefined);
+  } catch {
+    throw new Error('The studio isn’t answering. Start it again from the terminal, then try once more.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  return data;
+}
+
+export const attempt = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) => async (...args: A): Promise<R | undefined> => {
+  try {
+    return await fn(...args);
+  } catch (e) {
+    toast((e as Error).message, { stay: true });
+    return undefined;
+  }
+};
+
+export function showPanel(name: Panel) {
+  s.panel = name;
+  draw();
+}

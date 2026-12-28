@@ -1,0 +1,15 @@
+{
+  "name": "mike-eka",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "node run.mjs --dev",
+    "start": "node run.mjs",
+    "publish:site": "node publish.mjs",
+    "check:songs": "node publish.mjs --check",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node --test test/*.test.mjs"
+  }
+}

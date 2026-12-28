@@ -1,0 +1,47 @@
+title: Song Name
+artist: Artist Name
+audio: ../audio/Song Name - instrumental.mp3
+background: dusk
+# background: a preset (dusk midnight ember forest plum mono)
+#             or an image filename sitting in ../backgrounds/
+---
+
+# ONE BLOCK PER LINE OF THE SONG
+#
+#     [m:ss]  optional section label
+#     Am        F          C
+#     the words of that line
+#
+#  [m:ss]   when the line starts. [0:12], [0:12.5] and [12.5] all work.
+#           Text after the bracket becomes a label shown top-right
+#           ("Verse 1", "Chorus", "Bridge", "Solo").
+#
+#  chords   optional, and must sit ABOVE the lyric. LEADING SPACES MATTER:
+#           each chord is drawn over whatever syllable sits at its column.
+#           Line them up in a monospaced editor and they land right.
+#
+#  words    the lyric line. Sinhala, Latin or mixed.
+#
+# Chords with no lyric under them = an instrumental card (intro, solo, break).
+# Nothing at all under the stamp = a ♪ card.
+# Lines starting with # are ignored, as are blank lines.
+#
+# Getting the timing right: render the opening, watch it, nudge the stamps.
+#     ./studio/render.sh songs/my-song.txt --preview 45
+#
+# Delete everything below and write the song.
+
+[0:00] Intro
+D        A        Bm       G
+
+[0:12] Verse 1
+D              A
+first line of the verse
+
+[0:18]
+Bm             G
+second line of the verse
+
+[0:24] Chorus
+G         D         A
+first line of the chorus
