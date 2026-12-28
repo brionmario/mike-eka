@@ -72,6 +72,9 @@ npm start
 
 A demo song is included, so there's something to sing straight away.
 
+The published site has both too, but its studio has no converter: see
+[the frontend guide](frontend/README.md#publish).
+
 If YouTube links stop working, run `./backend/setup.sh` again. YouTube changes
 often, and this updates the downloader.
 
