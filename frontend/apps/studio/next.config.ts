@@ -14,7 +14,7 @@ const site = published ? process.env.SITE_BASE || '' : '';
 const code = ['tsx', 'ts'];
 
 const config: NextConfig = {
-  ...(published ? { output: 'export', distDir: 'out', basePath: `${site}/studio` } : {}),
+  ...(published ? { output: 'export', distDir: 'out', basePath: `${site}/studio` } : { distDir: '.local' }), // publishing builds in .next, and mustn't touch one that's running
   pageExtensions: published ? code : ['local.ts', ...code],
   // BUILD is so a page left open can tell it's an old one.
   env: { BUILD: String(Date.now()), PUBLIC: published ? '1' : '', SITE_BASE: site },

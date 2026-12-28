@@ -1,12 +1,12 @@
 // Builds and runs the real apps, so this one takes a few seconds.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer, request } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startConverter } from '../converter.mjs';
 import { basePath, publish } from '../publish.mjs';
 
@@ -56,6 +56,16 @@ test('the published site has both apps, no converter, and nothing of yours', asy
   assert.match(await readFile(path.join(out, 'index.html'), 'utf8'), /href="[^"]*\/studio\/"/);
   assert.deepEqual(await readdir(path.join(out, 'songs')), []);
   assert.deepEqual(JSON.parse(await readFile(path.join(out, 'songs.json'), 'utf8')), { repo: 'me/songs', songs: [] });
+});
+
+test('publishing builds apart from the apps running here', () => {
+  for (const app of ['web', 'studio']) {
+    const config = path.join(HERE, 'apps', app, 'next.config.ts');
+    const code = `const c = (await import(${JSON.stringify(pathToFileURL(config).href)})).default; console.log(c.distDir, c.output)`;
+    const look = (env) => spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', code], { env: { ...process.env, ...env }, encoding: 'utf8' }).stdout.trim();
+    assert.equal(look({ MIKE_EKA_PUBLISH: '' }), '.local undefined');
+    assert.equal(look({ MIKE_EKA_PUBLISH: '1' }), 'out export');
+  }
 });
 
 test('knows its address on GitHub Pages', () => {
