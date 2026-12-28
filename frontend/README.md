@@ -3,8 +3,8 @@
 The party site and the studio, as two Next.js apps that share one package.
 
 ```
-apps/web/          the party site, published to GitHub Pages
-apps/studio/       the studio, only ever run on this computer
+apps/web/          the party site, published at /
+apps/studio/       the studio, published at /studio/ without its converter
 packages/shared/   song sheets, search, line-up, stage drawing, styles, pictures
 run.mjs            starts both apps and the converter
 publish.mjs        builds the public site into ../_site/
@@ -41,9 +41,18 @@ still works, and the studio page says what to do.
 npm run publish:site
 ```
 
-This writes plain files to `../_site/`. They hold only the songs in
-`../tracks/` that are ready and have permission, and nothing from the
-studio; a test checks that. The address comes from `GITHUB_REPOSITORY`, or from
+This builds both apps into plain files in `../_site/`, the party at `/` and the
+studio at `/studio/`. They hold only the songs in `../tracks/` that are ready and
+have permission.
+
+Nothing runs behind the public studio (`apps/studio/lib/published.ts`), so there:
+
+- **Request a song** takes the place of **Add song**.
+- It opens the published songs. **Save** keeps changes in that browser, and
+  **More** downloads the song sheet or goes back to the published words.
+- Videos, pictures and subtitle files are left out.
+
+The address comes from `GITHUB_REPOSITORY`, or from
 `BASE_PATH` (`/` for a domain of your own). `npm run check:songs` checks the
 songs without building.
 
@@ -97,7 +106,7 @@ for roughly 200 songs.
 
 ## How it fits together
 
-- The studio page only talks to its own server, which passes `/api/` on to the
+- On this computer, the studio page only talks to its own server, which passes `/api/` on to the
   Python converter after checking that the request came from the studio page.
 - Files named `*.local.ts` are routes that exist only on this computer.
 - Each app keeps its state in one object and redraws when an action calls

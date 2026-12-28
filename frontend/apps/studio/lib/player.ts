@@ -1,4 +1,5 @@
 // The sound, and where it is on the timeline.
+import { trackUrl } from './published';
 import { api, clamp, draw, s, toast } from './state';
 
 export let audio: HTMLAudioElement;
@@ -51,7 +52,7 @@ export function loadTrack() {
   const at = same ? audio.currentTime : 0;
   const playing = same && !audio.paused;
   trackOf = id;
-  audio.src = `/api/track?id=${encodeURIComponent(id)}&which=${s.which}`;
+  audio.src = trackUrl(id, s.which);
   audio.currentTime = at;
   audio.defaultPlaybackRate = audio.playbackRate = s.rate;
   if (playing) play();
@@ -60,7 +61,7 @@ export function loadTrack() {
 
 async function loadPeaks(id: string) {
   try {
-    const buf = await (await fetch(`/api/track?id=${encodeURIComponent(id)}`)).arrayBuffer();
+    const buf = await (await fetch(trackUrl(id, 'karaoke'))).arrayBuffer();
     const sound = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
     if (s.open?.id !== id) return;
     const raw = sound.getChannelData(0);

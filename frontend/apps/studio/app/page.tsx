@@ -1,8 +1,10 @@
 import { connection } from 'next/server';
 import logo from '@mike-eka/shared/assets/logo.svg';
+import { PUBLIC } from '@/lib/published';
 import { Studio } from '@/components/Studio';
 
 export default async function Page() {
+  if (PUBLIC) return <Studio />;
   await connection(); // whether the converter is running is only known now
   if (process.env.CONVERTER_URL) return <Studio />;
   return (

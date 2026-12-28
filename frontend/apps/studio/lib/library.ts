@@ -58,6 +58,15 @@ export const makeVideo = attempt(async (preview: boolean) => {
   await poll();
 });
 
+// Opens the same song again as the site has it, without what was changed.
+export const reopen = attempt(async () => {
+  await openSong(s.open!.id);
+  await refresh();
+  setTapping(false);
+  s.reveal += 1;
+  draw();
+});
+
 // The address says what's open: #my-song, or nothing.
 export async function show() {
   const id = decodeURIComponent(location.hash.slice(1));

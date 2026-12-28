@@ -35,8 +35,8 @@ cd frontend && npm start
 
 The party is at <http://localhost:4173> and the studio at
 <http://localhost:4174>. That one command starts both, and
-<kbd>Ctrl</kbd><kbd>C</kbd> stops them. The **Studio** button is only there on
-this computer. The published site has no studio in it.
+<kbd>Ctrl</kbd><kbd>C</kbd> stops them. The published site has both
+too, but its studio has no converter: see `frontend/README.md`.
 
 If the setup hasn't been run, the party screen still works and the studio page
 says what to run.
@@ -179,7 +179,7 @@ backend/              the converter, only used on this computer
 
 frontend/             the screens, in Next.js
   apps/web/           the party site for GitHub Pages
-  apps/studio/        the studio, left out of the published site
+  apps/studio/        the studio
   packages/shared/    what both use
   tools/              one-time GitHub setup
 

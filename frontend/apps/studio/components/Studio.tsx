@@ -7,6 +7,7 @@ import { focusCell, nudge, save, setTapping, shift, singable, step, tap, undo } 
 import { poll, refresh, show } from '@/lib/library';
 import { seek, startPlayer, togglePlay } from '@/lib/player';
 import { sectionAt, sectionsOf } from '@/lib/sections.js';
+import { PUBLIC, REQUEST } from '@/lib/published';
 import { attempt, draw, drawNow, focusTable, s, showPanel, toast, useStore, type Panel } from '@/lib/state';
 import { AddSong } from './AddSong';
 import { Dialog, press } from './bits';
@@ -21,7 +22,7 @@ const KEYS = [
   ['⌫', 'While tapping: undo the last tap'], ['↑ ↓', 'Choose a line'], ['← →', 'Move the chosen line 0.1 s. Hold ⇧ for 1 s'],
   ['⌥↑ ⌥↓', 'Move the whole section up or down'],
   ['Enter', 'Edit the chosen line’s words, then go to the next row'], ['Esc', 'Leave a box, or stop tapping'],
-  ['Home', 'Back to the start'], ['+ − 0', 'Zoom in, zoom out, whole song'], ['N', 'Add a song'], ['/', 'Search songs'],
+  ['Home', 'Back to the start'], ['+ − 0', 'Zoom in, zoom out, whole song'], ['N', PUBLIC ? 'Request a song' : 'Add a song'], ['/', 'Search songs'],
   ['⌘S', 'Save'], ['⌘Z', 'Undo'], ['?', 'This list'],
 ];
 const PANELS: [Panel, string][] = [['library', 'Songs'], ['editor', 'Words'], ['details', 'Preview']];
@@ -48,7 +49,7 @@ export function Studio() {
         {s.toast?.action && <button className="b" type="button" onClick={() => { const { go } = s.toast!; toast(); go?.(); }}>{s.toast.action}</button>}
         <button className="b" type="button" onClick={() => toast()}>Close</button>
       </div>
-      <AddSong />
+      {!PUBLIC && <AddSong />}
       <PasteWords />
       <Dialog id="replace-box" aria-labelledby="replace-title" aria-describedby="replace-text" open={!!s.replacing} onClose={() => { s.replacing = null; draw(); }}>
         <form onSubmit={(e) => { e.preventDefault(); const { use } = s.replacing!; s.replacing = null; drawNow(); use(); }}>
@@ -79,12 +80,12 @@ function Top() {
       <p className="status">{now && `${now.title}: ${doing(now)}${waiting ? `, ${waiting} waiting` : ''}`}</p>
       {s.newer && <button className="b newer" type="button" title="There’s a newer version of the Studio" onClick={() => location.reload()}>Reload to update</button>}
       <button className="b" id="undo" type="button" title="Undo (⌘Z)" disabled={!s.past.length} onClick={press(undo)}>Undo</button>
-      <button className="b" id="save" type="button" title="Save (⌘S)" disabled={!s.dirty} onClick={() => save()}>{s.open && !s.dirty ? 'Saved' : 'Save'}</button>
+      <button className="b" id="save" type="button" title={PUBLIC ? 'Save in this browser (⌘S)' : 'Save (⌘S)'} disabled={!s.dirty} onClick={() => save()}>{s.open && !s.dirty ? 'Saved' : 'Save'}</button>
       <button className="b" id="help" type="button" title="Shortcuts (?)" onClick={() => { s.help = true; draw(); }}>Shortcuts</button>
       {s.dashboard && <a className="b" href={s.dashboard} onClick={(e) => { if (s.dirty) { e.preventDefault(); leave(s.dashboard); } }}>Back to party</a>}
-      <button className="b main" id="sing" type="button" disabled={!ok || !s.dashboard}
+      {!PUBLIC && <button className="b main" id="sing" type="button" disabled={!ok || !s.dashboard}
         title={ok ? 'Save, and open this song on the party screen' : 'Time at least one line first'}
-        onClick={() => leave(`${s.dashboard}/?song=${encodeURIComponent(s.open!.id)}`)}>Sing it</button>
+        onClick={() => leave(`${s.dashboard}/?song=${encodeURIComponent(s.open!.id)}`)}>Sing it</button>}
     </header>
   );
 }
@@ -114,7 +115,7 @@ function onKey(e: KeyboardEvent) {
   }
   const pressing = at.closest('button, a, summary, [type=radio]'); // its own Space, Enter and arrows
   const songs: Record<string, () => void> = {
-    n: () => openAdd(), '/': () => { showPanel('library'); drawNow(); document.getElementById('search')!.focus(); }, '?': () => { s.help = true; draw(); },
+    n: () => { if (PUBLIC) location.href = REQUEST; else openAdd(); }, '/': () => { showPanel('library'); drawNow(); document.getElementById('search')!.focus(); }, '?': () => { s.help = true; draw(); },
   };
   const song: Record<string, () => void> = {
     t: () => setTapping(!s.tapping), Home: () => seek(0),
@@ -139,6 +140,7 @@ function onKey(e: KeyboardEvent) {
 function onDrag(e: DragEvent) {
   if (!e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
+  if (PUBLIC) return;
   const over = e.type === 'dragover';
   if (s.over !== over) { s.over = over; draw(); }
   const f = e.type === 'drop' && e.dataTransfer.files[0];
@@ -167,12 +169,14 @@ async function start() {
   addEventListener('hashchange', show);
   addEventListener('pagehide', keepTyped);
   addEventListener('beforeunload', (e) => { if (s.dirty) e.preventDefault(); });
-  setInterval(checkVersion, 20000);
-  for (const type of ['focus', 'pageshow']) addEventListener(type, checkVersion);
-  document.addEventListener('visibilitychange', checkVersion);
+  if (!PUBLIC) {
+    setInterval(checkVersion, 20000);
+    for (const type of ['focus', 'pageshow']) addEventListener(type, checkVersion);
+    document.addEventListener('visibilitychange', checkVersion);
+  }
   document.fonts.addEventListener('loadingdone', draw);
 
-  const wasAdding = bringBackTyped();
+  const wasAdding = !PUBLIC && bringBackTyped();
   readDraft();
   await attempt(refresh)();
   showPanel(location.hash.length > 1 ? 'editor' : 'library');

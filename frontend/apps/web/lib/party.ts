@@ -312,7 +312,12 @@ export async function start() {
   }
   s.loaded = true;
   // A link to one song (?song=its-id) opens it, ready to choose who sings.
-  const asked = new URLSearchParams(location.search).get('song');
+  const link = new URLSearchParams(location.search);
+  if (link.has('request')) { // from the public studio
+    history.replaceState(null, '', location.pathname);
+    openAsk();
+  }
+  const asked = link.get('song');
   if (asked) {
     if (song(asked)) openSong(asked);
     history.replaceState(null, '', location.pathname);

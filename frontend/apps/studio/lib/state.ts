@@ -1,4 +1,5 @@
 import { createStore } from '@mike-eka/shared/store.ts';
+import { PUBLIC, answer } from './published';
 
 export type Line = { t: number | null; chords: string; lyric: string; section: string; notes?: string[]; sure?: boolean; heard?: string };
 export type Row = { id: string; title: string; artist: string; cover: string; track: boolean; words: number; timed: number };
@@ -52,6 +53,7 @@ export function toast(text = '', { action, go, stay = false }: { action?: string
 export const dropUndo = () => { if (s.toast?.action === 'Undo') toast(); };
 
 export async function api(path: string, { json, body }: { json?: unknown; body?: BodyInit } = {}) {
+  if (PUBLIC) return answer(path, json) as Promise<any>;
   let res: Response;
   try {
     res = await fetch(path, json || body ? { method: 'POST', body: body || JSON.stringify(json) } : undefined);

@@ -71,10 +71,20 @@ export function undo() {
   if (document.activeElement === document.body) focusTable();
 }
 
+const sheetText = () => writeSheet(s.open!.text, { title: s.title.trim() || s.open!.id, artist: s.artist, cover: s.cover, background: s.background }, s.lines);
+
+export function downloadSheet() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([sheetText()], { type: 'text/plain' }));
+  a.download = `${s.open!.id}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 export const save = attempt(async () => {
   if (!s.open || !s.dirty) return true;
   const { open } = s;
-  const text = writeSheet(open.text, { title: s.title.trim() || open.id, artist: s.artist, cover: s.cover, background: s.background }, s.lines);
+  const text = sheetText();
   s.dirty = false;
   draw();
   try {

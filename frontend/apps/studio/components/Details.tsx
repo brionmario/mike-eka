@@ -8,6 +8,7 @@ import { addPicture } from '@/lib/adding';
 import { changed, singable } from '@/lib/editor';
 import { makeVideo } from '@/lib/library';
 import { audio } from '@/lib/player';
+import { PUBLIC } from '@/lib/published';
 import { draw, s, type Line } from '@/lib/state';
 import { JobRow } from './Library';
 
@@ -27,7 +28,7 @@ export function Details() {
           <label>Original singer<input {...field('artist')} /></label>
           <label title="If someone else sings this recording">Cover artist<input {...field('cover')} placeholder="If it’s a cover" /></label>
         </div>
-        <fieldset>
+        {!PUBLIC && <fieldset>
           <legend>Video</legend>
           <div className="backs" role="radiogroup" aria-label="Video background">
             {backs.map((name) => {
@@ -47,7 +48,7 @@ export function Details() {
             <label className="tick" title="Shows the next line to sing during intros and breaks, with a countdown"><input type="checkbox" checked={s.upNext} onChange={(e) => { s.upNext = e.target.checked; draw(); }} />Show up next</label>
           </div>
           <div id="video-jobs">{s.jobs.filter((j) => j.kind === 'video' && j.song === s.open?.id).map((j) => <JobRow key={j.id} j={j} />)}</div>
-        </fieldset>
+        </fieldset>}
       </div>
     </aside>
   );

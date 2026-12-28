@@ -42,7 +42,7 @@ async function run(t, app, env) {
   throw new Error(`${app} didn't start`);
 }
 
-test('the published site has no studio in it, and nothing of yours', async () => {
+test('the published site has both apps, no converter, and nothing of yours', async () => {
   const out = path.join(root, 'site');
   await writeFile(path.join(root, 'songs/mine.txt'), 'title: Mine\naudio: ../audio/mine.mp3\n---\n[0:01]\nhello\n');
   await writeFile(path.join(root, 'audio/mine.mp3'), 'x');
@@ -50,8 +50,11 @@ test('the published site has no studio in it, and nothing of yours', async () =>
   const files = (await readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile());
   assert.ok(files.length > 10);
   for (const f of files.filter((x) => /\.(html|js|css|json|txt)$/.test(x.name))) {
-    assert.doesNotMatch(await readFile(path.join(f.parentPath, f.name), 'utf8'), />Studio<|"Studio"|localhost:4174|8777|\/api\/(state|convert)|demucs/, f.name);
+    assert.doesNotMatch(await readFile(path.join(f.parentPath, f.name), 'utf8'), /localhost:\d|127\.0\.0\.1|8777|CONVERTER_URL|demucs|mine\.mp3/, f.name);
   }
+  assert.match(await readFile(path.join(out, 'studio/index.html'), 'utf8'), /Request a song/);
+  assert.match(await readFile(path.join(out, 'index.html'), 'utf8'), /href="[^"]*\/studio\/"/);
+  assert.deepEqual(await readdir(path.join(out, 'songs')), []);
   assert.deepEqual(JSON.parse(await readFile(path.join(out, 'songs.json'), 'utf8')), { repo: 'me/songs', songs: [] });
 });
 

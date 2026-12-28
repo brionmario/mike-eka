@@ -5,6 +5,7 @@ import { credit } from '@mike-eka/shared/sheet.js';
 import { openAdd, useFile } from '@/lib/adding';
 import { converting } from '@/lib/editor';
 import { dismiss, goTo, retry } from '@/lib/library';
+import { PUBLIC, REQUEST } from '@/lib/published';
 import { draw, s, type Job, type Row } from '@/lib/state';
 
 function stateOf(x: Row) {
@@ -22,7 +23,8 @@ export function Library() {
     <aside className="panel library" aria-label="Songs">
       <div className="panel-top">
         <input id="search" type="search" aria-label="Search songs" placeholder="Search songs" autoComplete="off" value={s.q} onChange={(e) => { s.q = e.target.value; draw(); }} />
-        <button className="b" type="button" title="Add a song (N)" onClick={() => openAdd()}>Add song</button>
+        {PUBLIC ? <a className="b" title="Request a song (N)" href={REQUEST}>Request a song</a>
+          : <button className="b" type="button" title="Add a song (N)" onClick={() => openAdd()}>Add song</button>}
       </div>
       <div className="scroll">
         {s.jobs.filter((j) => j.kind === 'convert' && j.state !== 'done').map((j) => <JobRow key={j.id} j={j} />)}
