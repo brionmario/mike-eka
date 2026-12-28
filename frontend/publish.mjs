@@ -28,7 +28,7 @@ export async function addSongs({ root, out, repo = '' }) {
   await mkdir(path.join(out, 'songs'), { recursive: true });
   for (const s of songs) {
     await cp(s.file, path.join(out, s.audio));
-    await cp(path.join(root, 'songs', `${s.id}.txt`), path.join(out, 'songs', `${s.id}.txt`)); // for the studio
+    await cp(path.join(root, 'songs', s.id, 'words.txt'), path.join(out, 'songs', `${s.id}.txt`)); // for the studio
   }
   await writeFile(path.join(out, 'songs.json'), JSON.stringify({ repo, songs: songs.map(({ file, ...s }) => s) }));
   await writeFile(path.join(out, '.nojekyll'), '');

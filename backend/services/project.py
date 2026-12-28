@@ -18,10 +18,8 @@ class Project:
     def __init__(self, root=ROOT):
         self.root = root
         self.songs = os.path.join(root, "songs")
-        self.audio = os.path.join(root, "audio")
         self.videos = os.path.join(root, "videos")
         self.backgrounds = os.path.join(root, "backgrounds")
-        self.published = os.path.join(root, "tracks")
         self.work = os.path.join(root, "backend", ".work")
 
     def work_folder(self):
@@ -65,6 +63,19 @@ def new_file(folder, stem, ext):
         path = os.path.join(folder, f"{stem}{'' if n == 1 else f'-{n}'}{ext}")
         try:
             os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            return path
+        except FileExistsError:
+            n += 1
+
+
+def new_folder(folder, name):
+    """Make a folder under a name nobody has, and return its path."""
+    os.makedirs(folder, exist_ok=True)
+    n = 1
+    while True:
+        path = os.path.join(folder, f"{name}{'' if n == 1 else f'-{n}'}")
+        try:
+            os.mkdir(path)
             return path
         except FileExistsError:
             n += 1

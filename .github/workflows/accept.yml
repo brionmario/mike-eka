@@ -41,15 +41,15 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "song/$ID"
-          git add "songs/$ID.txt" "tracks/$ID.json"
+          git add "songs/$ID/words.txt" "songs/$ID/song.json"
           git commit -m "Add song request #$NUMBER"
           git push origin "song/$ID"
           cat > "$RUNNER_TEMP/body.md" <<END
           Closes #$NUMBER
 
-          - [ ] The track is in \`tracks/$ID.mp3\`. If it's missing, put \`$NUMBER.mp3\` in the Audio inbox and add the \`convert\` label here.
-          - [ ] Every line in \`songs/$ID.txt\` has its words and time.
-          - [ ] \`permission\` in \`tracks/$ID.json\` says who allowed this song to be published.
+          - [ ] The track is in \`songs/$ID/track.mp3\`. If it's missing, put \`$NUMBER.mp3\` in the Audio inbox and add the \`convert\` label here.
+          - [ ] Every line in \`songs/$ID/words.txt\` has its words and time.
+          - [ ] \`permission\` in \`songs/$ID/song.json\` says who allowed this song to be published.
           END
           gh pr create --head "song/$ID" --title "Song: $TITLE" --body-file "$RUNNER_TEMP/body.md"
       - name: Say what went wrong

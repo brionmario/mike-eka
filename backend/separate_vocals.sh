@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Strip the vocals from a song, leaving a karaoke track in audio/.
+# Strip the vocals from a song, and start a folder for it in songs/.
 #
 #   ./backend/separate_vocals.sh https://youtu.be/VIDEO_ID
 #   ./backend/separate_vocals.sh path/to/song.mp3

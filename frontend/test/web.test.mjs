@@ -98,10 +98,10 @@ test('turns an accepted request into song files', { skip: noGithub }, async () =
   const body = `### YouTube link\r\n\r\nhttps://youtu.be/${ID}\r\n\r\n### Song name\r\n\r\nMal Pipila!\r\n\r\n### Original artist\r\n\r\n_No response_`;
   const { id, files } = songFiles(12, readForm(body));
   assert.equal(id, 'mal-pipila-12');
-  const info = JSON.parse(files['tracks/mal-pipila-12.json']);
+  const info = JSON.parse(files['songs/mal-pipila-12/song.json']);
   assert.equal(info.artist, '');
   assert.equal(info.permission, '');
-  assert.deepEqual(parseSheet(files['songs/mal-pipila-12.txt']).lines, []);
+  assert.deepEqual(parseSheet(files['songs/mal-pipila-12/words.txt']).lines, []);
   assert.equal(songFiles(3, { youtube: `https://youtu.be/${ID}`, song: 'මල් පිපිලා', singer: '' }).id, 'song-3');
   assert.match(songFiles(4, { youtube: `https://youtu.be/${ID}`, song: '../../x $(id)', singer: '' }).id, /^x-id-4$/);
   assert.throws(() => songFiles(5, { youtube: 'nope', song: 'x' }), /YouTube link/);
@@ -116,9 +116,9 @@ test('a request’s words and chords go in its song sheet', { skip: noGithub }, 
   const form = readForm(body);
   assert.deepEqual([form.song, form.singer, form.cover, form.chords], ['මල්', 'A', 'B', '  C      G\npalamu peliya']);
   const { id, files } = songFiles(7, { ...form, chords: '  C      G\npalamu peliya\nAm\ndewana peliya', lyrics: 'පළමු පේළිය\nදෙවන පේළිය' });
-  const info = JSON.parse(files[`tracks/${id}.json`]);
+  const info = JSON.parse(files[`songs/${id}/song.json`]);
   assert.deepEqual([info.title, info.artist, info.cover], ['මල්', 'A', 'B']);
-  const sheet = parseSheet(files[`songs/${id}.txt`]);
+  const sheet = parseSheet(files[`songs/${id}/words.txt`]);
   assert.equal(sheet.meta.cover, 'B');
   assert.deepEqual(sheet.all.map((l) => [l.t, l.lyric, !!l.chords.trim()]), [[null, 'පළමු පේළිය', true], [null, 'දෙවන පේළිය', true]]);
 });
@@ -126,18 +126,22 @@ test('a request’s words and chords go in its song sheet', { skip: noGithub }, 
 test('publishes finished songs only', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'mike-'));
   try {
-    for (const d of ['tracks', 'songs', 'audio']) await mkdir(path.join(root, d), { recursive: true });
-    const put = (f, text) => writeFile(path.join(root, f), text);
-    const words = 'title: Mine\naudio: ../audio/mine.mp3\n---\n[0:01]\nhello there\n';
-    await put('tracks/done.json', JSON.stringify({ titleEn: 'Done', permission: 'ours' }));
-    await put('tracks/done.mp3', 'x');
-    await put('songs/done.txt', words);
-    await put('tracks/draft.json', JSON.stringify({ titleEn: 'Draft', permission: ' ' }));
-    await put('tracks/draft.mp3', 'x');
-    await put('songs/draft.txt', 'title: Draft\n---\n');
-    await put('songs/mine.txt', words);
-    await put('songs/_template.txt', words);
-    await put('audio/mine.mp3', 'x');
+    const put = async (f, text) => {
+      await mkdir(path.dirname(path.join(root, 'songs', f)), { recursive: true });
+      await writeFile(path.join(root, 'songs', f), text);
+    };
+    const words = 'title: Mine\n---\n[0:01]\nhello there\n';
+    await put('done/song.json', JSON.stringify({ titleEn: 'Done', permission: 'ours' }));
+    await put('done/track.mp3', 'x');
+    await put('done/original.mp3', 'x');
+    await put('done/words.txt', words);
+    await put('draft/song.json', JSON.stringify({ titleEn: 'Draft', permission: ' ' }));
+    await put('draft/track.mp3', 'x');
+    await put('draft/words.txt', 'title: Draft\n---\n');
+    await put('mine/words.txt', words);
+    await put('mine/track.mp3', 'x');
+    await put('no-track/words.txt', words);
+    await put('_template.txt', words);
 
     const { songs, problems } = await collectSongs(root);
     assert.deepEqual(songs.map((s) => s.id), ['done']);
@@ -147,6 +151,7 @@ test('publishes finished songs only', async () => {
     const out = path.join(root, '_site');
     await addSongs({ root, out, repo: 'me/songs' });
     assert.deepEqual(await readdir(path.join(out, 'tracks')), ['done.mp3']);
+    assert.deepEqual(await readdir(path.join(out, 'songs')), ['done.txt']);
     assert.equal(JSON.parse(await readFile(path.join(out, 'songs.json'), 'utf8')).repo, 'me/songs');
     assert.deepEqual((await collectSongs(root, { mine: true })).songs.map((s) => s.id), ['done', 'mine']);
   } finally {
@@ -170,16 +175,14 @@ test('a cover shows and finds both singers', async (t) => {
 
   const root = await mkdtemp(path.join(os.tmpdir(), 'mike-eka-'));
   t.after(() => rm(root, { recursive: true }));
-  await mkdir(path.join(root, 'songs'));
-  await mkdir(path.join(root, 'audio'));
-  await mkdir(path.join(root, 'tracks'), { recursive: true });
+  const put = async (id, files) => {
+    await mkdir(path.join(root, 'songs', id), { recursive: true });
+    for (const [name, text] of Object.entries(files)) await writeFile(path.join(root, 'songs', id, name), text);
+  };
   for (const [id, more] of [['one', {}], ['two', { cover: 'සඳ Band' }]]) {
-    await writeFile(path.join(root, 'tracks', `${id}.json`), JSON.stringify({ title: id, artist: 'A', permission: 'ours', ...more }));
-    await writeFile(path.join(root, 'tracks', `${id}.mp3`), 'x');
-    await writeFile(path.join(root, 'songs', `${id}.txt`), '---\n[0:01]\nla\n');
+    await put(id, { 'song.json': JSON.stringify({ title: id, artist: 'A', permission: 'ours', ...more }), 'track.mp3': 'x', 'words.txt': '---\n[0:01]\nla\n' });
   }
-  await writeFile(path.join(root, 'songs/mine.txt'), 'title: mine\nartist: A\ncover: C\naudio: ../audio/m.mp3\n---\n[0:01]\nla\n');
-  await writeFile(path.join(root, 'audio/m.mp3'), 'x');
+  await put('mine', { 'words.txt': 'title: mine\nartist: A\ncover: C\n---\n[0:01]\nla\n', 'track.mp3': 'x' });
   await addSongs({ root, out: path.join(root, 'out') });
   const { songs } = JSON.parse(await readFile(path.join(root, 'out/songs.json'), 'utf8'));
   assert.deepEqual(songs.map((x) => [x.artist, 'cover' in x, x.cover]), [['A', false, undefined], ['A', true, 'සඳ Band']]);

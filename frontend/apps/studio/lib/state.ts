@@ -7,7 +7,7 @@ export type Job = {
   id: string; kind: 'convert' | 'video'; title: string; song?: string; state: 'waiting' | 'running' | 'done' | 'failed';
   progress: number; phase?: string; error?: string; details?: string; problem?: string; output?: string;
 };
-export type Open = { id: string; text: string; version: string; track: boolean; wanted: string; original: boolean };
+export type Open = { id: string; text: string; version: string; track: boolean; original: boolean };
 export type Item = { kind: string; text: string; t: number | null };
 export type List = { name?: string; text?: string; title?: string; touched?: boolean; items: Item[] };
 export type Toast = { text: string; action?: string; go?: () => void };

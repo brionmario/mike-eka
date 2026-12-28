@@ -13,10 +13,10 @@ const ROOT = new URL('../../', import.meta.url);
 test('a song with untimed lines isn’t published yet', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'mike-'));
   try {
-    for (const d of ['tracks', 'songs']) await mkdir(path.join(root, d), { recursive: true });
-    await writeFile(path.join(root, 'tracks/a.json'), '{"title":"A","permission":"ours"}');
-    await writeFile(path.join(root, 'tracks/a.mp3'), 'x');
-    await writeFile(path.join(root, 'songs/a.txt'), '---\n\n---\n[0:01]\none\n[--:--]\ntwo\n');
+    await mkdir(path.join(root, 'songs/a'), { recursive: true });
+    await writeFile(path.join(root, 'songs/a/song.json'), '{"title":"A","permission":"ours"}');
+    await writeFile(path.join(root, 'songs/a/track.mp3'), 'x');
+    await writeFile(path.join(root, 'songs/a/words.txt'), '---\n\n---\n[0:01]\none\n[--:--]\ntwo\n');
     const { songs, problems } = await collectSongs(root);
     assert.equal(songs.length, 0);
     assert.match(problems[0].missing[0], /times for 1 more line /);

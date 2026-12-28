@@ -50,7 +50,7 @@ export async function answer(path: string, json?: unknown) {
   }
   if (pathname === '/api/song') {
     const id = searchParams.get('id')!;
-    return { id, text: mine(id) ?? await words(id), version: '', track: true, wanted: '', original: false };
+    return { id, text: mine(id) ?? await words(id), version: '', track: true, original: false };
   }
   throw new Error('That only works in the studio on your own computer.');
 }

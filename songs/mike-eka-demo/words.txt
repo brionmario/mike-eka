@@ -1,6 +1,5 @@
 title: Mike Eka demo
 artist: Mike Eka
-audio: ../audio/mike-eka-demo.mp3
 background: mike-eka.png
 ---
 

@@ -2,7 +2,7 @@
 """
 Render a lyrics + chords video from a song sheet and an audio track.
 
-    ./backend/render.sh songs/my-song.txt
+    ./backend/render.sh songs/my-song
 
 The song sheet supplies the words and chords; this script handles timing,
 layout, chord alignment and encoding. See songs/_template.txt for the format.
@@ -390,7 +390,7 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sheet", help="song sheet (.txt)")
     ap.add_argument("-o", "--output", default="lyric-video.mp4")
-    ap.add_argument("-a", "--audio", help="audio file (overrides the sheet's 'audio:')")
+    ap.add_argument("-a", "--audio", help="audio file (default: track.mp3 beside the sheet)")
     ap.add_argument("--fps", type=int, default=FPS)
     ap.add_argument("--lyric-font", default=DEFAULT_LYRIC_FONT)
     ap.add_argument("--chord-font", default=DEFAULT_CHORD_FONT)
@@ -412,11 +412,7 @@ def main():
     if not blocks:
         sys.exit("No timed lines found. Each line needs a [m:ss] stamp — see the template.")
 
-    audio = args.audio or meta.get("audio")
-    if not audio:
-        sys.exit("No audio given. Use --audio or an 'audio:' line in the sheet.")
-    audio = os.path.join(os.path.dirname(os.path.abspath(args.sheet)), audio) \
-        if not os.path.isabs(audio) and not os.path.exists(audio) else audio
+    audio = args.audio or os.path.join(os.path.dirname(os.path.abspath(args.sheet)), "track.mp3")
     if not os.path.exists(audio):
         sys.exit(f"Audio file not found: {audio}")
 

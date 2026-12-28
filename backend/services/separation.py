@@ -1,10 +1,11 @@
-"""Vocal separation: a song in, a karaoke track in audio/ out.
+"""Vocal separation: a recording in, a karaoke track out.
 
     ./backend/separate_vocals.sh https://youtu.be/VIDEO_ID
     ./backend/separate_vocals.sh path/to/song.mp3
     ./backend/separate_vocals.sh --best path/to/song.mp3     # slower, cleaner model
 
-Never replaces a file in audio/: a second "Song" becomes "Song 2".
+Each song gets a folder in songs/, ready to open in the studio. Never replaces
+one: a second "song" becomes "song-2".
 """
 
 import argparse
@@ -18,14 +19,7 @@ from . import downloads
 from .problems import Problem
 from .project import Project, file_name
 from .runner import Runner
-
-ENDINGS = {
-    "instrumental": " - instrumental.mp3",
-    "vocals": " - vocals only.mp3",
-    "original": " - original.mp3",
-    "wav": " - instrumental.wav",
-}
-
+from .sheets import Sheets
 
 class Bars:
     """Turns Demucs's progress bars into one number. The best model is several
@@ -45,10 +39,11 @@ class Bars:
         return (self.finished + self.last) / self.count
 
 
-def separate(project, source, name, folder, runner, progress=lambda phase, part: None,
+def separate(source, name, folder, runner, progress=lambda phase, part: None,
              best=False, keep=False, wav=False):
     """Make the karaoke track for `source`, working in `folder`.
-    `keep` means it has no vocals already. Returns the new file's name in audio/."""
+    `keep` means it has no vocals already. Returns the files it made, by the
+    name each has in the song's folder: {"track.mp3": path, ...}."""
     progress("Reading the song", 0.0)
     song = os.path.join(folder, "song.wav")
     if runner.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", os.path.abspath(source),
@@ -60,7 +55,7 @@ def separate(project, source, name, folder, runner, progress=lambda phase, part:
     made = {}
 
     def mp3(kind, wav_file, title):
-        out = os.path.join(folder, f"{kind}.mp3")
+        out = os.path.join(folder, kind)
         if runner.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", "-i", wav_file,
                        "-codec:a", "libmp3lame", "-b:a", "320k", "-metadata", f"title={title}", out]):
             _check_space(runner)
@@ -69,7 +64,7 @@ def separate(project, source, name, folder, runner, progress=lambda phase, part:
 
     if keep:
         progress("Saving the track", 1.0)
-        mp3("instrumental", song, name)
+        mp3("track.mp3", song, name)
     else:
         progress("Removing the vocals", 0.0)
         model = "htdemucs_ft" if best else "htdemucs"
@@ -89,31 +84,12 @@ def separate(project, source, name, folder, runner, progress=lambda phase, part:
             raise Problem("Removing the vocals didn't work. Try again.")
         progress("Saving the track", 1.0)
         no_vocals = os.path.join(stems, model, "song", "no_vocals.wav")
-        mp3("instrumental", no_vocals, f"{name} (Instrumental)")
-        mp3("vocals", os.path.join(stems, model, "song", "vocals.wav"), f"{name} (Vocals)")
-        mp3("original", song, name)
+        mp3("track.mp3", no_vocals, f"{name} (Instrumental)")
+        mp3("vocals.mp3", os.path.join(stems, model, "song", "vocals.wav"), f"{name} (Vocals)")
+        mp3("original.mp3", song, name)
         if wav:
-            made["wav"] = no_vocals
-    return _place(project.audio, name, made)
-
-
-def _place(audio, name, made):
-    """Move the finished files into audio/ under a name nothing there has."""
-    os.makedirs(audio, exist_ok=True)
-    n = 1
-    while True:
-        base = os.path.join(audio, name if n == 1 else f"{name} {n}")
-        n += 1
-        if any(os.path.exists(base + end) for end in ENDINGS.values()):
-            continue
-        try:
-            # A link fails if the name is taken, where a move would replace it.
-            os.link(made["instrumental"], base + ENDINGS["instrumental"])
-        except FileExistsError:
-            continue
-        for kind in made.keys() - {"instrumental"}:
-            os.link(made[kind], base + ENDINGS[kind])
-        return os.path.basename(base) + ENDINGS["instrumental"]
+            made["track.wav"] = no_vocals
+    return made
 
 
 def _check_space(runner):
@@ -135,7 +111,7 @@ def main():
     ap = argparse.ArgumentParser(prog="separate_vocals.sh", description="Strip the vocals from a song.")
     ap.add_argument("source", help="a link or an audio file")
     ap.add_argument("--best", action="store_true", help="slower, cleaner model")
-    ap.add_argument("--name", default="", help="what to call it in audio/")
+    ap.add_argument("--name", default="", help="what to call the song")
     args = ap.parse_args()
 
     project = Project()
@@ -155,9 +131,12 @@ def main():
             source, title = downloads.fetch(source, folder, runner, progress)
         elif not os.path.isfile(source):
             sys.exit(f"No such file: {source}")
-        made = separate(project, source, args.name or title, folder, runner, progress,
-                        best=args.best, wav=True)
-        print(f"\nDone: audio/{made}")
+        name = args.name or title
+        made = separate(source, name, folder, runner, progress, best=args.best, wav=True)
+        sheets = Sheets(project)
+        song = sheets.create(name, "")
+        sheets.add_track(song, made)
+        print(f"\nDone: songs/{song}/track.mp3")
     except Problem as exc:
         sys.exit(str(exc))
     except KeyboardInterrupt:

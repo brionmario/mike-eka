@@ -27,7 +27,7 @@ export async function trackReady() {
   const { id } = s.open!;
   const data = await api(`/api/song?id=${encodeURIComponent(id)}`);
   if (s.open?.id !== id) return;
-  Object.assign(s.open, { track: data.track, wanted: data.wanted, original: data.original });
+  Object.assign(s.open, { track: data.track, original: data.original });
   loadTrack();
   draw();
   const { words, timed } = stats(s.lines);

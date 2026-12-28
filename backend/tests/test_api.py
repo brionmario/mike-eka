@@ -18,8 +18,7 @@ class Api(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.p = Project(tmp.name)
-        for d in (self.p.songs, self.p.audio):
-            os.makedirs(d)
+        os.makedirs(self.p.songs)
         self.studio = Studio(self.p)
         self.server = Server(0, self.studio)
         self.port = self.server.server_address[1]
@@ -40,8 +39,9 @@ class Api(unittest.TestCase):
         c.close()
         return r, json.loads(data) if r.getheader("Content-Type") == "application/json" else data
 
-    def put(self, name, text):
-        with open(os.path.join(self.p.songs, name), "w", encoding="utf-8") as fh:
+    def put(self, song, text, name="words.txt"):
+        os.makedirs(os.path.join(self.p.songs, song), exist_ok=True)
+        with open(os.path.join(self.p.songs, song, name), "w", encoding="utf-8") as fh:
             fh.write(text)
 
     def wait(self):
@@ -56,7 +56,7 @@ class Api(unittest.TestCase):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
 
     def test_only_its_own_page_may_ask(self):
-        self.put("a.txt", "title: a\n---\n")
+        self.put("a", "title: a\n---\n")
         save = json.dumps({"id": "a", "text": "hacked", "version": self.studio.sheets.read("a")[1]})
         for headers in ({"Origin": "https://evil.example"}, {"Origin": None}, {"Origin": "null"},
                         {"Origin": "http://localhost:4173"},
@@ -71,17 +71,15 @@ class Api(unittest.TestCase):
 
     def test_serves_nothing_else(self):
         self.assertIn("default-src 'self'", self.ask("/api/ping")[0].getheader("Content-Security-Policy"))
-        for path in ("/", "/studio/", "/server.py", "/songs/a.txt", "/../README.md",
-                     "/api/video?name=../songs/a.txt", "/api/song?id=../README", "/api/song?id=_template",
+        for path in ("/", "/studio/", "/server.py", "/songs/a/words.txt", "/../README.md",
+                     "/api/video?name=../songs/a/words.txt", "/api/song?id=../README", "/api/song?id=..", "/api/song?id=a/..", "/api/track?id=../a", "/api/song?id=_template",
                      "/api/background?name=../x.png"):
             self.assertIn(self.ask(path)[0].status, (400, 404), path)
 
     def test_a_missing_track_says_so(self):
-        self.put("a.txt", "title: a\naudio: ../audio/gone.mp3\n---\n")
-        with open(os.path.join(self.p.audio, "other.mp3"), "w") as fh:
-            fh.write("x")
-        song = self.ask("/api/song?id=a")[1]
-        self.assertEqual((song["track"], song["wanted"]), (False, "gone.mp3"))
+        self.put("a", "title: a\n---\n")
+        self.put("other", "x", "track.mp3")
+        self.assertFalse(self.ask("/api/song?id=a")[1]["track"])
         self.assertEqual(self.ask("/api/track?id=a")[0].status, 404)
 
     def test_answers_are_never_kept(self):
@@ -94,7 +92,7 @@ class Api(unittest.TestCase):
         def convert(_project, sheets, _runner, _progress, title, artist, source=None, cover="", **_):
             with open(source, "rb") as fh:
                 got.append((title, fh.read()))
-            return sheets.create(title, artist, "x.mp3", cover=cover)
+            return sheets.create(title, artist, cover=cover)
 
         self.studio.convert = convert
         q = urllib.parse.urlencode({"title": "මල්", "name": "මල්.MP3", "artist": "A", "cover": "B\ntitle: no"})
@@ -102,7 +100,7 @@ class Api(unittest.TestCase):
             self.assertEqual(self.ask(f"/api/convert?{q}", body)[0].status, 200)
         self.assertEqual([j["song"] for j in self.wait()], ["song", "song-2"])
         self.assertEqual(got, [("මල්", b"one"), ("මල්", b"two")])
-        self.assertIn("title: මල්\nartist: A\ncover: B title: no\naudio: ", self.studio.sheets.read("song")[0])
+        self.assertIn("title: මල්\nartist: A\ncover: B title: no\nbackground: ", self.studio.sheets.read("song")[0])
         self.assertEqual(os.listdir(self.p.work), [])
 
     def test_adding_a_song_with_its_words(self):
@@ -114,7 +112,7 @@ class Api(unittest.TestCase):
                     got.append(fh.read())
             if fail[0]:
                 raise Problem("No.")
-            sheets.set_track(song, "x.mp3")
+            self.put(song, "x", "track.mp3")
             return song
 
         self.studio.convert = convert
@@ -133,13 +131,13 @@ class Api(unittest.TestCase):
         self.assertEqual(self.wait()[0]["state"], "done")
         self.assertEqual(got, [b"SOUND", b"SOUND"])
         self.assertIn("ශ්\u200dරී ගමන", self.studio.sheets.read("a")[0])
-        self.assertEqual(os.listdir(self.p.songs), ["a.txt"])
+        self.assertEqual(os.listdir(self.p.songs), ["a"])
         # A link has words and no file.
         r, data = ask(words, title="b", link="https://youtu.be/abcdefghijk", words=len(words))
         self.assertEqual((r.status, data["song"]), (200, "b"))
         self.wait()
         # Removed after failing: the sheet can be given a track later.
-        self.put("c.txt", "title: Sea\n---\n[--:--]\none\n")
+        self.put("c", "title: Sea\n---\n[--:--]\none\n")
         self.assertEqual(ask(b"x", song="c", name="c.mp3")[1]["song"], "c")
         self.assertEqual(self.wait()[-1]["title"], "Sea")
 
@@ -160,9 +158,8 @@ class Api(unittest.TestCase):
             self.assertIn(says, data["error"])
 
     def test_seeking(self):
-        self.put("a.txt", "audio: ../audio/a.mp3\n---\n")
-        with open(os.path.join(self.p.audio, "a.mp3"), "w") as fh:
-            fh.write("0123456789")
+        self.put("a", "---\n")
+        self.put("a", "0123456789", "track.mp3")
         for ask, status, data in (("bytes=2-4", 206, b"234"), ("bytes=-3", 206, b"789"), ("bytes=8-", 206, b"89"),
                                   ("bytes=99-", 416, b""), (None, 200, b"0123456789")):
             r, body = self.ask("/api/track?id=a", Range=ask)

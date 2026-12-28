@@ -1,6 +1,5 @@
 title: Song Name
 artist: Artist Name
-audio: ../audio/Song Name - instrumental.mp3
 background: dusk
 # background: a preset (dusk midnight ember forest plum mono)
 #             or an image filename sitting in ../backgrounds/
@@ -27,7 +26,7 @@ background: dusk
 # Lines starting with # are ignored, as are blank lines.
 #
 # Getting the timing right: render the opening, watch it, nudge the stamps.
-#     ./studio/render.sh songs/my-song.txt --preview 45
+#     ./backend/render.sh songs/my-song --preview 45
 #
 # Delete everything below and write the song.
 

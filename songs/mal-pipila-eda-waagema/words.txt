@@ -1,11 +1,10 @@
 title: Mal Pipila Eda Waagema
 artist: Harshana Dissanayake
-audio: ../audio/Mal Pipila Eda Waagema - instrumental.mp3
 background: dusk
 ---
 
-# Instrumental is already separated and sitting in audio/ — this sheet is
-# wired to it, so you only need to fill in the words and chords.
+# The karaoke track is already here, in track.mp3, so you only need to fill in
+# the words and chords.
 #
 # Paste each line of the song under its [m:ss] stamp, with the chord line
 # above it. Align chords by column (leading spaces matter) and they'll sit
@@ -14,7 +13,7 @@ background: dusk
 # Track is 4:05. The stamps below are evenly spaced placeholders to get you
 # started — replace them with the real entries as you go, then:
 #
-#     ./studio/render.sh songs/mal-pipila-eda-waagema.txt --preview 60
+#     ./backend/render.sh songs/mal-pipila-eda-waagema --preview 60
 #
 # ...watch, nudge the numbers, repeat. Once the opening lines sit right the
 # rest usually falls into place quickly.

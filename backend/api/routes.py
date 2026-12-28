@@ -49,16 +49,14 @@ def jobs(http, studio, _q):
 def song(http, studio, q):
     song_id = q.get("id", "")
     text, version = studio.sheets.read(song_id)
-    track, wanted = studio.sheets.track(song_id, text)
-    http.send_json({"id": song_id, "text": text, "version": version, "track": bool(track),
-                    "wanted": wanted, "original": bool(studio.sheets.original(track))})
+    http.send_json({"id": song_id, "text": text, "version": version, "track": bool(studio.sheets.track(song_id)),
+                    "original": bool(studio.sheets.original(song_id))})
 
 
 def track(http, studio, q):
     song_id = q.get("id", "")
-    path, _ = studio.sheets.track(song_id, studio.sheets.read(song_id)[0])
-    if q.get("which") == "original":
-        path = studio.sheets.original(path)
+    find = studio.sheets.original if q.get("which") == "original" else studio.sheets.track
+    path = find(song_id)
     if not path:
         raise Problem("This song's track is missing.", "missing")
     http.send_file(path)
@@ -87,7 +85,7 @@ def add_song(http, studio, q):
     waiting = q.get("song")
     if waiting:
         text, _ = studio.sheets.read(waiting)
-        if studio.sheets.track(waiting, text)[0]:
+        if studio.sheets.track(waiting):
             raise Problem("That song already has its track.")
         if studio.jobs.converting(waiting):
             raise Problem("That song is already in the queue.")

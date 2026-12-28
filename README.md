@@ -112,10 +112,11 @@ frontend/             the screens, in Next.js
   packages/shared/    what both use
   tools/              one-time GitHub setup
 
-tracks/               the songs the party site publishes
-songs/                song sheets, one per song
-  _template.txt       the format, documented
-audio/                instrumentals and vocal stems
+songs/                a folder for each song
+  <song>/words.txt    the words, chords and times
+  <song>/track.mp3    the karaoke track
+  <song>/song.json    title and permission, if it's on the site
+  _template.txt       the format of words.txt, documented
 videos/               rendered videos
 backgrounds/          background images
 brand/                logo, fonts, thumbnails, YouTube and GitHub art
@@ -137,4 +138,4 @@ cd frontend && npm test
 Only convert songs you have permission to use. Karaoke tracks and videos made
 from commercial recordings are derivative works: publishing or sharing them
 needs a licence from the rights holder. The site only publishes songs that have
-a `permission` note.
+a `permission` note, and git ignores every recording you don't add on purpose.

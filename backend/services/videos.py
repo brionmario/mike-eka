@@ -21,7 +21,7 @@ def presets():
 def make(project, sheets, runner, progress, song, preview=None, up_next=True):
     """Returns the file's name in videos/."""
     text, _ = sheets.read(song)
-    track, _ = sheets.track(song, text)
+    track = sheets.track(song)
     if not count(text)["timed"]:
         raise Problem("Time at least one line first.")
     if not track:

@@ -14,8 +14,11 @@ const HERE = fileURLToPath(new URL('..', import.meta.url));
 let root;
 before(async () => {
   root = await mkdtemp(path.join(os.tmpdir(), 'mike-apps-'));
-  for (const d of ['tracks', 'songs', 'audio']) await mkdir(path.join(root, d), { recursive: true });
 });
+const putSong = async (id, files) => {
+  await mkdir(path.join(root, 'songs', id), { recursive: true });
+  for (const [name, text] of Object.entries(files)) await writeFile(path.join(root, 'songs', id, name), text);
+};
 after(() => rm(root, { recursive: true, force: true }));
 
 // Asks with any Host, which fetch won't.
@@ -44,17 +47,16 @@ async function run(t, app, env) {
 
 test('the published site has both apps, no converter, and nothing of yours', async () => {
   const out = path.join(root, 'site');
-  await writeFile(path.join(root, 'songs/mine.txt'), 'title: Mine\naudio: ../audio/mine.mp3\n---\n[0:01]\nhello\n');
-  await writeFile(path.join(root, 'audio/mine.mp3'), 'x');
+  await putSong('mine', { 'words.txt': 'title: Not for everyone\n---\n[0:01]\nhello\n', 'track.mp3': 'x', 'original.mp3': 'x' });
   await publish({ root, out, repo: 'me/songs' });
   const files = (await readdir(out, { recursive: true, withFileTypes: true })).filter((f) => f.isFile());
   assert.ok(files.length > 10);
   for (const f of files.filter((x) => /\.(html|js|css|json|txt)$/.test(x.name))) {
-    assert.doesNotMatch(await readFile(path.join(f.parentPath, f.name), 'utf8'), /localhost:\d|127\.0\.0\.1|8777|CONVERTER_URL|demucs|mine\.mp3/, f.name);
+    assert.doesNotMatch(await readFile(path.join(f.parentPath, f.name), 'utf8'), /localhost:\d|127\.0\.0\.1|8777|CONVERTER_URL|demucs|Not for everyone/, f.name);
   }
   assert.match(await readFile(path.join(out, 'studio/index.html'), 'utf8'), /Request a song/);
   assert.match(await readFile(path.join(out, 'index.html'), 'utf8'), /href="[^"]*\/studio\/"/);
-  assert.deepEqual(await readdir(path.join(out, 'songs')), []);
+  for (const d of ['songs', 'tracks']) assert.deepEqual(await readdir(path.join(out, d)), []);
   assert.deepEqual(JSON.parse(await readFile(path.join(out, 'songs.json'), 'utf8')), { repo: 'me/songs', songs: [] });
 });
 
@@ -78,8 +80,7 @@ test('knows its address on GitHub Pages', () => {
 test('running it here adds the button and new songs without a restart', async (t) => {
   const at = await run(t, 'web', { MIKE_EKA_ROOT: root, STUDIO_URL: 'http://localhost:4174' });
   assert.match((await ask(at)).text, />Studio</);
-  await writeFile(path.join(root, 'audio/new.mp3'), 'sound');
-  await writeFile(path.join(root, 'songs/new.txt'), 'title: New\naudio: ../audio/new.mp3\n---\n[0:01]\nhello\n');
+  await putSong('new', { 'words.txt': 'title: New\n---\n[0:01]\nhello\n', 'track.mp3': 'sound', 'original.mp3': 'x' });
   const list = await ask(`${at}/songs.json`);
   assert.equal(list.headers['cache-control'], 'no-store');
   const song = JSON.parse(list.text).songs.find((x) => x.id === 'new');
@@ -87,7 +88,7 @@ test('running it here adds the button and new songs without a restart', async (t
   assert.equal((await ask(`${at}/${song.audio}`)).text, 'sound');
   const part = await ask(`${at}/${song.audio}`, { Range: 'bytes=1-3' });
   assert.deepEqual([part.status, part.text, part.headers['content-range']], [206, 'oun', 'bytes 1-3/5']);
-  assert.equal((await ask(`${at}/tracks/..%2f..%2fsongs%2fnew.txt`)).status, 404);
+  for (const p of ['..%2fsongs%2fnew%2fwords.txt', 'original.mp3', 'new%2foriginal.mp3']) assert.equal((await ask(`${at}/tracks/${p}`)).status, 404, p);
   for (const p of ['songs.json', song.audio]) assert.equal((await ask(`${at}/${p}`, { Host: 'evil.example' })).status, 403, p);
 });
 

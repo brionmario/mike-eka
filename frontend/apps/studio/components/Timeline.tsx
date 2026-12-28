@@ -93,8 +93,7 @@ export function Timeline() {
         <div className={job && job.state !== 'failed' ? 'missing calm' : 'missing'} role="status">
           <span>{job?.state === 'failed' ? 'Making the track didn’t work. Try again from the song list. Your words are safe.'
             : job ? 'The track is being made. You can check the words while you wait.'
-              : s.open!.wanted ? `This song’s track is missing. Put “${s.open!.wanted}” back in the audio folder and reload this page, or add it again.`
-                : 'This song has no track yet.'}</span>
+              : 'This song has no track yet.'}</span>
           {!job && <button className="b" type="button" onClick={() => openAdd(s.open!.id)}>Add its track</button>}
         </div>
       )}

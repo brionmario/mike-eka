@@ -42,7 +42,7 @@ npm run publish:site
 ```
 
 This builds both apps into plain files in `../_site/`, the party at `/` and the
-studio at `/studio/`. They hold only the songs in `../tracks/` that are ready and
+studio at `/studio/`. They hold only the songs in `../songs/` that are ready and
 have permission.
 
 Nothing runs behind the public studio (`apps/studio/lib/published.ts`), so there:
@@ -86,10 +86,9 @@ creates the Audio inbox. Pages is free for public repositories.
 3. They add the `accepted` label to the issue.
 4. A pull request opens for the song, with any lyrics and chords from the request
    in its song sheet, and CI strips the vocals and adds the track.
-5. Someone adds the words and timing to `songs/<id>.txt`. With the
-   pull request's branch on your computer, the studio opens it straight from
-   `tracks/`.
-6. They fill in `permission` in `tracks/<id>.json`, and merge.
+5. Someone adds the words and timing to `songs/<id>/words.txt`. With
+   the pull request's branch on your computer, the studio opens it like any other.
+6. They fill in `permission` in `songs/<id>/song.json`, and merge.
 
 The site publishes a song only when it has a track, timed words and a
 `permission` note. If the recording wasn't in the inbox in time, add it and put

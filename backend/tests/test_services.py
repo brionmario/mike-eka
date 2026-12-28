@@ -42,29 +42,50 @@ class Case(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.p = Project(tmp.name)
-        for d in (self.p.songs, self.p.audio, self.p.published):
-            os.makedirs(d)
+        os.makedirs(self.p.songs)
         self.sheets = Sheets(self.p)
 
     def put(self, folder, name, text="x"):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as fh:
             fh.write(text)
 
+    def song(self, song, text="---\n", **files):
+        """A song's folder. `track="x"` puts that in its track.mp3."""
+        folder = os.path.join(self.p.songs, song)
+        os.makedirs(folder)
+        self.put(folder, "words.txt", text)
+        for name, inside in files.items():
+            self.put(folder, f"{name}.mp3", inside)
+        return folder
+
+    def made(self, **files):
+        folder = self.p.work_folder()
+        for name, inside in files.items():
+            self.put(folder, f"{name}.mp3", inside)
+        return {f"{name}.mp3": os.path.join(folder, f"{name}.mp3") for name in files}
+
+    def inside(self, song):
+        folder, got = os.path.join(self.p.songs, song), {}
+        for f in os.listdir(folder):
+            with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                got[f] = fh.read()
+        return got
+
 
 class Naming(Case):
     def test_sinhala_titles_get_their_own_sheets(self):
-        first = self.sheets.create("මල් පිපිලා", "A", "a.mp3")
-        second = self.sheets.create("සඳ කිඳුරු", "B", "b.mp3")
+        first = self.sheets.create("මල් පිපිලා", "A")
+        second = self.sheets.create("සඳ කිඳුරු", "B")
         self.assertEqual((first, second), ("song", "song-2"))
         self.assertIn("title: මල් පිපිලා\n", self.sheets.read(first)[0])
 
     def test_never_replaces_a_sheet(self):
-        self.put(self.p.songs, "my-song.txt", "precious")
-        self.assertEqual(self.sheets.create("My Song!", "", "x.mp3"), "my-song-2")
+        self.song("my-song", "precious")
+        self.assertEqual(self.sheets.create("My Song!", ""), "my-song-2")
         self.assertEqual(self.sheets.read("my-song")[0], "precious")
 
     def test_a_title_cannot_add_lines_or_folders(self):
-        text = self.sheets.read(self.sheets.create("a\naudio: ../../x", "b\n---", "x.mp3"))[0]
+        text = self.sheets.read(self.sheets.create("a\naudio: ../../x", "b\n---"))[0]
         self.assertEqual(text.split("\n")[0], "title: a audio: ../../x")
         self.assertEqual(slug("../../etc"), "etc")
         self.assertEqual(file_name("../a/b:c"), "a b c")
@@ -78,14 +99,25 @@ class SheetFiles(Case):
     def test_counts_untimed_lines(self):
         self.assertEqual(count("title: x\n---\n[0:01] V\nhi\n\n[--:--]\nyo\n[0:09] Outro\n"), {"words": 2, "timed": 1})
 
-    def test_a_missing_track_is_never_swapped_for_another(self):
-        self.put(self.p.audio, "other - instrumental.mp3")
-        self.assertEqual(self.sheets.track("mine", "audio: ../audio/mine.mp3\n---\n"), (None, "mine.mp3"))
-        self.put(self.p.published, "mine.mp3")
-        self.assertTrue(self.sheets.track("mine", "audio: ../audio/mine.mp3\n---\n")[0].endswith("tracks/mine.mp3"))
+    def test_only_its_own_track(self):
+        self.song("other", track="x")
+        folder = self.song("mine")
+        self.assertIsNone(self.sheets.track("mine"))
+        self.put(folder, "track.mp3")
+        self.assertEqual(self.sheets.track("mine"), os.path.join(folder, "track.mp3"))
+        self.assertIsNone(self.sheets.original("mine"))
+
+    def test_lists_only_songs(self):
+        self.song("b", track="x")
+        self.song("a")
+        self.song("_draft")
+        self.song(".hidden")
+        os.makedirs(os.path.join(self.p.songs, "empty"))
+        self.put(self.p.songs, "_template.txt")
+        self.assertEqual([(x["id"], x["track"]) for x in self.sheets.all()], [("a", False), ("b", True)])
 
     def test_saving_over_someone_elses_change_is_refused(self):
-        self.put(self.p.songs, "a.txt", "one")
+        self.song("a", "one")
         _, version = self.sheets.read("a")
         newer = self.sheets.save("a", "two", version)
         with self.assertRaises(Problem) as e:
@@ -96,13 +128,12 @@ class SheetFiles(Case):
 
 class Covers(Case):
     def test_both_singers_are_kept_on_their_own_lines(self):
-        plain = self.sheets.create("a", "A", "x.mp3")
+        plain = self.sheets.create("a", "A")
         self.assertNotIn("cover", self.sheets.read(plain)[0])
         nasty = self.sheets.create("b", "නුවන්\ncover: no", cover="සඳ Band\r\naudio: evil\n---\n", words="[--:--]\nla\n")
-        self.sheets.set_track(nasty, "b.mp3")
         text = self.sheets.read(nasty)[0]
-        self.assertEqual(text.splitlines()[:6], [
-            "title: b", "artist: නුවන් cover: no", "cover: සඳ Band audio: evil ---", "audio: ../audio/b.mp3", "background: dusk", "---"])
+        self.assertEqual(text.splitlines()[:5], [
+            "title: b", "artist: නුවන් cover: no", "cover: සඳ Band audio: evil ---", "background: dusk", "---"])
         self.assertEqual([x["cover"] for x in self.sheets.all()], ["", "සඳ Band audio: evil ---"])
         long = self.sheets.create("c", "", cover="x" * 500)
         self.assertIn(f"cover: {'x' * 120}\n", self.sheets.read(long)[0])
@@ -116,28 +147,21 @@ class Covers(Case):
 class Waiting(Case):
     """Sheets that have their words before their track."""
 
-    def test_the_track_is_filled_in_and_nothing_else_moves(self):
+    def test_adding_the_track_leaves_the_words_alone(self):
         song = self.sheets.create("මල්", "A", words="[--:--]\nD\nශ්\u200dරී\n---\naudio: x\n")
-        before = self.sheets.read(song)[0]
-        self.assertNotIn("audio: ../", before)
-        self.assertEqual(self.sheets.track(song, before), (None, ""))
-        self.sheets.set_track(song, "a.mp3")
-        after = self.sheets.read(song)[0]
-        self.assertEqual(after, before.replace("artist: A\n", "artist: A\naudio: ../audio/a.mp3\n"))
-        self.sheets.set_track(song, "b.mp3")
-        self.assertEqual(self.sheets.read(song)[0], after.replace("a.mp3", "b.mp3"))
+        before, version = self.sheets.read(song)
+        self.assertIsNone(self.sheets.track(song))
+        self.sheets.add_track(song, self.made(track="new", original="o"))
+        self.assertEqual(self.inside(song), {"words.txt": before, "track.mp3": "new", "original.mp3": "o"})
+        # So someone editing while it converts can still save.
+        self.sheets.save(song, before.replace("D", "G"), version)
 
-    def test_editing_while_it_converts(self):
-        song = self.sheets.create("a", "", words="[--:--]\none\n")
-        text, version = self.sheets.read(song)
-        self.sheets.set_track(song, "a.mp3")
-        version = self.sheets.save(song, text.replace("one", "two"), version)
-        saved = self.sheets.read(song)[0]
-        self.assertIn("audio: ../audio/a.mp3\n", saved)
-        self.assertIn("two", saved)
-        self.sheets.save(song, text.replace("one", "three"), version)
+    def test_never_replaces_a_track(self):
+        self.song("a", track="precious", original="precious")
         with self.assertRaises(Problem):
-            self.sheets.save(song, "x", version)
+            self.sheets.add_track("a", self.made(track="new", original="new"))
+        got = self.inside("a")
+        self.assertEqual((got["track.mp3"], got["original.mp3"]), ("precious", "precious"))
 
     def test_converting_for_a_sheet(self):
         song = self.sheets.create("a", "", words="[--:--]\none\n")
@@ -150,30 +174,28 @@ class Waiting(Case):
             else:
                 self.assertEqual(run(), song)
         text = self.sheets.read(song)[0]
-        self.assertTrue(self.sheets.track(song, text)[0].endswith("a - instrumental.mp3"))
+        self.assertTrue(self.sheets.track(song).endswith("a/track.mp3"))
         self.assertEqual(count(text), {"words": 1, "timed": 0})
-        self.assertEqual(os.listdir(self.p.songs), ["a.txt"])
+        self.assertEqual(os.listdir(self.p.songs), ["a"])
 
 
 class Separation(Case):
     def separate(self, runner=None, **kw):
         folder = self.p.work_folder()
-        return separation.separate(self.p, "in.mp3", "මල්", folder, runner or FakeRunner(), **kw)
+        return separation.separate("in.mp3", "මල්", folder, runner or FakeRunner(), **kw)
 
-    def test_never_replaces_a_track(self):
-        self.put(self.p.audio, "මල් - instrumental.mp3", "precious")
-        self.assertEqual(self.separate(), "මල් 2 - instrumental.mp3")
-        with open(os.path.join(self.p.audio, "මල් - instrumental.mp3")) as fh:
-            self.assertEqual(fh.read(), "precious")
+    def test_a_second_song_gets_its_own_folder(self):
+        self.song("song", "precious", track="precious")
+        song = conversion.convert(self.p, self.sheets, FakeRunner(), lambda *_: None, title="මල්", artist="", source="a.mp3")
+        self.assertEqual(song, "song-2")
+        self.assertEqual(self.inside("song"), {"words.txt": "precious", "track.mp3": "precious"})
 
     def test_saves_the_right_sound_in_each_file(self):
-        self.separate()
         got = {}
-        for f in os.listdir(self.p.audio):
-            with open(os.path.join(self.p.audio, f)) as fh:
-                got[f] = fh.read()
-        self.assertEqual(got, {"මල් - instrumental.mp3": "no_vocals.wav", "මල් - vocals only.mp3": "vocals.wav",
-                               "මල් - original.mp3": "song.wav"})
+        for name, path in self.separate().items():
+            with open(path) as fh:
+                got[name] = fh.read()
+        self.assertEqual(got, {"track.mp3": "no_vocals.wav", "vocals.mp3": "vocals.wav", "original.mp3": "song.wav"})
 
     def test_progress_runs_across_several_models(self):
         seen = []
@@ -189,13 +211,12 @@ class Separation(Case):
             conversion.convert(self.p, self.sheets, FakeRunner(fail="-vn"), lambda *_: None,
                                title="x", artist="", source="bad.mp3")
         self.assertIn("no sound we can read", str(e.exception))
-        self.assertEqual((os.listdir(self.p.audio), os.listdir(self.p.songs), os.listdir(self.p.work)), ([], [], []))
+        self.assertEqual((os.listdir(self.p.songs), os.listdir(self.p.work)), ([], []))
 
     def test_a_converted_song_opens_with_its_own_track(self):
         song = conversion.convert(self.p, self.sheets, FakeRunner(), lambda *_: None, title="මල්", artist="", source="a.mp3")
-        track, _ = self.sheets.track(song, self.sheets.read(song)[0])
-        self.assertTrue(os.path.isfile(track))
-        self.assertTrue(self.sheets.original(track))
+        self.assertTrue(os.path.isfile(self.sheets.track(song)))
+        self.assertTrue(self.sheets.original(song))
 
 
 class Links(unittest.TestCase):
@@ -349,8 +370,7 @@ class Videos(Case):
         self.assertFalse(is_chord_line("Bb - then words"))
 
     def test_up_next_can_be_left_out(self):
-        self.put(self.p.audio, "a.mp3")
-        self.put(self.p.songs, "a.txt", "audio: ../audio/a.mp3\n---\n[0:01]\nhi\n")
+        self.song("a", "---\n[0:01]\nhi\n", track="x")
         for up_next in (True, False):
             runner = mock.Mock(log="", run=mock.Mock(return_value=1))
             with self.assertRaises(Problem):
@@ -384,8 +404,7 @@ class Videos(Case):
     def test_a_failed_video_leaves_the_old_one(self):
         os.makedirs(self.p.videos)
         self.put(self.p.videos, "a.mp4", "old")
-        self.put(self.p.audio, "a.mp3")
-        self.put(self.p.songs, "a.txt", "audio: ../audio/a.mp3\n---\n[0:01]\nhi\n")
+        self.song("a", "---\n[0:01]\nhi\n", track="x")
         runner = mock.Mock(log="", run=mock.Mock(return_value=1))
         with self.assertRaises(Problem):
             videos.make(self.p, self.sheets, runner, lambda *_: None, "a")

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Take the vocals out of a recording.
-#   .github/scripts/convert.sh recording.mp3 tracks/my-song-12.mp3
+#   .github/scripts/convert.sh recording.mp3 songs/my-song-12/track.mp3
 # Needs ffmpeg and requirements.txt. PYTHON picks another Python.
 set -euo pipefail
 from="${1:?usage: $0 recording track.mp3}"

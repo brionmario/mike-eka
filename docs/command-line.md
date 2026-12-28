@@ -1,14 +1,24 @@
 # The command line
 
-Everything the studio does is a script, and song sheets are plain text, so the
-two are interchangeable.
+Everything the studio does is a script, and songs are plain files, so the two
+are interchangeable. Each song has its own folder in `songs/`:
+
+| File | What it is |
+|---|---|
+| `words.txt` | the song sheet: words, chords and times |
+| `track.mp3` | the karaoke track |
+| `original.mp3`, `vocals.mp3` | the song as it was, and the singer alone |
+| `song.json` | what the site needs to publish it. Leave it out to keep a song to yourself |
+
+`separate_vocals.sh` starts that folder for you, and the song then shows up in
+the studio too.
 
 ```bash
 ./backend/separate_vocals.sh https://…                 # or a local file
 ./backend/separate_vocals.sh --best song.mp3           # fine-tuned model
-./backend/render.sh songs/my-song.txt                  # full video
-./backend/render.sh songs/my-song.txt --preview 45     # first 45s only
-./backend/render.sh songs/my-song.txt --background ember
+./backend/render.sh songs/my-song                      # full video
+./backend/render.sh songs/my-song --preview 45         # first 45s only
+./backend/render.sh songs/my-song --background ember
 ```
 
 ## Song sheet format
@@ -17,7 +27,6 @@ two are interchangeable.
 title: Song Name
 artist: Original singer
 cover: Cover artist (optional, if someone else sings it)
-audio: ../audio/Song Name - instrumental.mp3
 background: dusk
 ---
 [0:11] Verse 1

@@ -56,8 +56,8 @@ export function songFiles(number, form) {
     id,
     title,
     files: {
-      [`tracks/${id}.json`]: `${JSON.stringify(info, null, 2)}\n`,
-      [`songs/${id}.txt`]: writeSheet(head, {}, keepMarks(lines)),
+      [`songs/${id}/song.json`]: `${JSON.stringify(info, null, 2)}\n`,
+      [`songs/${id}/words.txt`]: writeSheet(head, {}, keepMarks(lines)),
     },
   };
 }

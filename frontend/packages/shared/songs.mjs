@@ -1,10 +1,12 @@
 // Finds the songs. Only for Node: the local party site and publish.mjs.
 //
-// A song is published when it has all three:
-//   tracks/<id>.json   title, artist, permission to publish, and
-//                                cover if someone else sings it
-//   tracks/<id>.mp3    the karaoke track
-//   songs/<id>.txt               the words, with timing
+// Each song has a folder, songs/<id>/. It's published when it has all three:
+//   song.json    title, artist, permission to publish, and
+//                cover if someone else sings it
+//   track.mp3    the karaoke track
+//   words.txt    the words, with timing
+//
+// Your own songs are there too. With no song.json they stay on this computer.
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -17,25 +19,26 @@ const list = (dir) => readdir(dir).catch(() => []);
 export async function collectSongs(root, { mine = false } = {}) {
   const songs = [];
   const problems = [];
-  const tracks = path.join(root, 'tracks');
-  const published = (await list(tracks)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+  const inside = (id, file) => path.join(root, 'songs', id, file);
+  const ids = (await list(path.join(root, 'songs'))).filter((id) => !/^[_.]/.test(id)).sort();
+  const published = ids.filter((id) => existsSync(inside(id, 'song.json')));
 
   for (const id of published) {
     const missing = [];
     let info = {};
     try {
-      info = JSON.parse(await read(path.join(tracks, `${id}.json`)));
+      info = JSON.parse(await read(inside(id, 'song.json')));
     } catch {
-      missing.push('its .json file is not valid JSON');
+      missing.push('its song.json is not valid JSON');
     }
-    const audio = path.join(tracks, `${id}.mp3`);
-    const sheet = parseSheet((await read(path.join(root, 'songs', `${id}.txt`))) || '');
+    const audio = inside(id, 'track.mp3');
+    const sheet = parseSheet((await read(inside(id, 'words.txt'))) || '');
     if (!info.title && !info.titleEn) missing.push('a title');
     if (!String(info.permission || '').trim()) missing.push('"permission": who said this song can be published');
-    if (!existsSync(audio)) missing.push(`the track (tracks/${id}.mp3)`);
+    if (!existsSync(audio)) missing.push(`the track (songs/${id}/track.mp3)`);
     const untimed = sheet.all.filter((l) => l.t === null && l.lyric).length;
-    if (!sheet.lines.some((l) => l.lyric)) missing.push(`words with [m:ss] times (songs/${id}.txt)`);
-    else if (untimed) missing.push(`times for ${untimed} more ${untimed === 1 ? 'line' : 'lines'} (songs/${id}.txt)`);
+    if (!sheet.lines.some((l) => l.lyric)) missing.push(`words with [m:ss] times (songs/${id}/words.txt)`);
+    else if (untimed) missing.push(`times for ${untimed} more ${untimed === 1 ? 'line' : 'lines'} (songs/${id}/words.txt)`);
     if (missing.length) {
       problems.push({ id, missing });
       continue;
@@ -45,19 +48,17 @@ export async function collectSongs(root, { mine = false } = {}) {
 
   if (mine) {
     const finished = songs.map((s) => s.id);
-    for (const name of (await list(path.join(root, 'songs'))).sort()) {
-      const id = name.replace(/\.txt$/, '');
-      if (!name.endsWith('.txt') || /^[_.]/.test(name) || finished.includes(id)) continue;
-      const { meta, lines } = parseSheet((await read(path.join(root, 'songs', name))) || '');
-      const own = meta.audio && path.join(root, 'audio', path.basename(meta.audio));
-      // A track waiting to be published can be tried out once it has words.
-      const waiting = lines.some((l) => l.lyric) && path.join(tracks, `${id}.mp3`);
-      const file = [own, waiting].find((f) => f && existsSync(f));
-      if (!file) continue;
+    for (const id of ids) {
+      const file = inside(id, 'track.mp3');
+      const words = !finished.includes(id) && existsSync(file) && await read(inside(id, 'words.txt'));
+      if (!words) continue;
+      const { meta, lines } = parseSheet(words);
+      // One waiting to be published can be tried out once it has words.
+      if (published.includes(id) && !lines.some((l) => l.lyric)) continue;
       songs.push({
         ...describe(id, { titleEn: meta.title || id, artist: meta.artist, cover: meta.cover }),
         lines: lines.map(sung),
-        audio: `tracks/${id}${path.extname(file)}`,
+        audio: `tracks/${id}.mp3`,
         file,
       });
     }

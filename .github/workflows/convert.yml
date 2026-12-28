@@ -59,17 +59,17 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           pip install --quiet --extra-index-url https://download.pytorch.org/whl/cpu -r .github/scripts/requirements.txt
-          .github/scripts/convert.sh "$RUNNER_TEMP/recording" "tracks/$ID.mp3"
+          .github/scripts/convert.sh "$RUNNER_TEMP/recording" "songs/$ID/track.mp3"
       - name: Add it to the pull request
         if: steps.recording.outputs.found
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f "tracks/$ID.mp3"
+          git add -f "songs/$ID/track.mp3"
           git diff --cached --quiet || git commit -m "Add the track for #$NUMBER"
           git push origin "HEAD:$BRANCH"
           gh issue edit "$NUMBER" --add-label needs-words
-          gh pr comment "$BRANCH" --body "The track is ready. Next: the words and their times in \`songs/$ID.txt\`, and \`permission\` in \`tracks/$ID.json\`."
+          gh pr comment "$BRANCH" --body "The track is ready. Next: the words and their times in \`songs/$ID/words.txt\`, and \`permission\` in \`songs/$ID/song.json\`."
       - name: Say what went wrong
         if: failure() && env.ID
         run: gh pr comment "$BRANCH" --body "Making the track didn't work. The Actions tab says why. Add the \`convert\` label to try again."
