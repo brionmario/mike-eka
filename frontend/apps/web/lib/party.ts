@@ -24,7 +24,7 @@ const { state: s, draw, drawNow, useStore } = createStore({
   screen: 'party' as 'party' | 'next', panel: null as null | 'book' | 'line', view: 'songs' as 'songs' | 'ask',
   q: '', filter: 'all', open: null as string | null, picked: [] as string[], newName: '',
   left: WAIT, held: false, note: '', playing: false,
-  ask: newAsk(), requests: null as null | 'failed' | Request[],
+  ask: newAsk(), requests: [] as Request[],
   clearing: false,
 });
 export { s, draw, drawNow, useStore };
@@ -299,7 +299,7 @@ export function openAsk() {
   if (!s.ask.song && s.q.trim() && !s.songs.some((x) => matches(x, s.q))) s.ask.song = s.q.trim();
   draw();
   if (s.repo) {
-    openRequests(s.repo).then((list: Request[]) => { s.requests = list; }, () => { s.requests = 'failed'; }).then(draw);
+    openRequests(s.repo).then((list: Request[]) => { s.requests = list; draw(); }, () => { /* offline, or GitHub is busy: keep what's there */ });
   }
 }
 

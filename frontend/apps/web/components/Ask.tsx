@@ -86,18 +86,20 @@ function CopyBox({ what, text }: { what: string; text: string }) {
   );
 }
 
+// What's been asked for already. With nothing to list, it isn't there at all.
 export function Requests() {
   const r = s.requests;
-  if (!s.repo) return <p>Requests will show here once this site is on GitHub.</p>;
-  if (r === null) return <p>Looking for requests…</p>;
-  if (r === 'failed') {
-    const all = `https://github.com/${s.repo}/issues?q=${encodeURIComponent('is:issue is:open label:song-request')}`;
-    return <p>Couldn’t reach GitHub. <a href={all} target="_blank" rel="noopener">See the requests there</a>.</p>;
-  }
-  if (!r.length) return <p>No requests right now. Yours could be first.</p>;
-  return r.map((x) => (
-    <a className="request" key={x.url} href={x.url} target="_blank" rel="noopener">
-      <b>{x.title}</b><span className="steps" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className={i <= x.stage ? 'done' : ''} />)}</span>{x.status}
-    </a>
-  ));
+  if (!r.length) return null;
+  return (
+    <div>
+      <h2>On the way</h2>
+      <div className="requests">
+        {r.map((x) => (
+          <a className="request" key={x.url} href={x.url} target="_blank" rel="noopener">
+            <b>{x.title}</b><span className="steps" aria-hidden="true">{[0, 1, 2].map((i) => <i key={i} className={i <= x.stage ? 'done' : ''} />)}</span>{x.status}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
 }

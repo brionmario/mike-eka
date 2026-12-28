@@ -48,12 +48,9 @@ export function Book({ hidden }: { hidden: boolean }) {
         </div>
       ) : (
         <div id="ask-view">
-          <BackButton onClick={closeAsk}>Back to songs</BackButton>
+          <BackButton onClick={closeAsk}>Go back</BackButton>
           <Ask />
-          <div>
-            <h2>On the way</h2>
-            <div className="requests" aria-live="polite"><Requests /></div>
-          </div>
+          <Requests />
         </div>
       )}
     </section>

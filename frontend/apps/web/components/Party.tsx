@@ -62,7 +62,7 @@ export function Party() {
         <div className="cols">
           {on && <Stage />}
           <Book hidden={on && s.panel !== 'book'} />
-          <Playlist hidden={on && s.panel !== 'line'} onStart={() => { passTheMic(null); unlockSound(); }} />
+          <Playlist hidden={on ? s.panel !== 'line' : s.view === 'ask'} onStart={() => { passTheMic(null); unlockSound(); }} />
         </div>
         {on && <Dock who={names(s.cur!.who)} />}
       </div>

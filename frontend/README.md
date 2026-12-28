@@ -59,8 +59,8 @@ songs without building.
 ## Getting around
 
 The logo always goes home, to the songbook and the playlist. In the studio it goes
-back to the party, saving first. **Back to songs** and the browser's Back button do
-the same from a request, the countdown or a song. A song that was on goes back to
+back to the party, saving first. **Go back** on a request, **Back to songs** on the
+countdown or a song, and the browser's Back button do the same. A song that was on goes back to
 the front of the playlist.
 
 ## Line-up
