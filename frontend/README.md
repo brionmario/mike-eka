@@ -51,7 +51,7 @@ Nothing runs behind the public studio (`apps/studio/lib/published.ts`), so there
 - It opens the published songs. **Save** keeps changes in that browser, and
   **More** downloads the song sheet or goes back to the published words.
 - **Send it in** sends those changes to GitHub. See [Help with words and timing](#help-with-words-and-timing).
-- Videos, pictures and subtitle files are left out.
+- Videos and pictures are left out.
 
 The address comes from `GITHUB_REPOSITORY`, or from
 `BASE_PATH` (`/` for a domain of your own). `npm run check:songs` checks the

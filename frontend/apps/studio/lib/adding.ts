@@ -1,10 +1,9 @@
-// Adding a song, pasting words, and subtitle files.
+// Adding a song, pasting words, and pictures.
 import { after, changed, remember, setTapping, startTiming, useLines } from './editor';
 import { goTo, poll, refresh, show } from './library';
 import { keepChords } from './match.js';
-import { audio } from './player';
 import { api, attempt, draw, drawNow, focusTable, newAdd, s, showPanel, some, toast, type Job, type Line, type List } from './state';
-import { keepMarks, makeLines, newLine, readBoth, sheetBody, sortText, stats, titlesOn } from './words.js';
+import { keepMarks, makeLines, readBoth, sheetBody, sortText, stats, titlesOn } from './words.js';
 
 const guessTitle = (f: File) => f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
 
@@ -240,7 +239,7 @@ function usePasted() {
   startTiming(); // pasted words have no times, so that's what's next
 }
 
-// ---------------------------------------------------------------- pictures and subtitles
+// ---------------------------------------------------------------- pictures
 
 export const addPicture = attempt(async (f?: File) => {
   if (!f) return;
@@ -249,40 +248,3 @@ export const addPicture = attempt(async (f?: File) => {
   s.background = name;
   changed();
 });
-
-export const isSubs = (f: File) => /\.(srt|vtt|lrc)$/i.test(f.name);
-
-export const exportSubs = attempt(async () => {
-  const made = await api('/api/subtitles/write', { json: { lines: s.lines.map(({ t, lyric }) => ({ t, lyric })), length: audio.duration || null } });
-  const url = URL.createObjectURL(new Blob([made.text], { type: 'application/x-subrip' }));
-  Object.assign(document.createElement('a'), { href: url, download: `${s.open!.id}.srt` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast([`Downloaded ${s.open!.id}.srt with ${some(made.captions, 'caption', 'captions')}.`,
-    made.untimed && `Left out ${some(made.untimed, 'line with no time', 'lines with no time')}.`,
-    made.late && `Left out ${some(made.late, 'line', 'lines')} after the end of the song.`].filter(Boolean).join(' '), { stay: made.untimed + made.late > 0 });
-});
-
-export const importSubs = attempt(async (f?: File) => {
-  if (!f) return;
-  if (!s.open) throw new Error('Open a song first, then import its subtitles.');
-  if (f.size > 1024 * 1024) throw new Error('That subtitle file is over 1 MB. Choose a smaller one.');
-  const { id } = s.open;
-  const { lines } = await api(`/api/subtitles/read?name=${encodeURIComponent(f.name)}`, { body: f }) as { lines: Line[] };
-  if (s.open?.id !== id) return;
-  const use = () => {
-    remember();
-    setTapping(false);
-    useLines(lines.map(newLine) as Line[]);
-    showPanel('editor');
-    drawNow();
-    focusTable();
-    const sung = lines.filter((l) => l.lyric).length;
-    const late = audio.duration ? lines.filter((l) => l.lyric && l.t! >= audio.duration).length : 0;
-    toast(`Imported ${some(sung, 'line', 'lines')}.${late ? ` ${some(late, 'starts', 'start')} after the end of the song, so check this is the right file.` : ''}`, { stay: late > 0 });
-  };
-  const { words } = stats(s.lines);
-  if (!words) { use(); return; }
-  s.replacing = { text: `${f.name} will replace all ${some(words, 'line', 'lines')} of this song, with their chords and sections. You can undo this.`, use };
-  draw();
-});
-

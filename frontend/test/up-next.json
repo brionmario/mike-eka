@@ -1,42 +1,40 @@
 {
-  "about": "What comes next at each moment, with made-up words. Read by up-next.test.mjs and backend/tests/test_up_next.py. A line is [seconds or null, section, words]. A moment is [seconds, what it shows]: BIG is in the middle of the screen, small is under the line being sung, then the section it starts, the countdown, the dots and the words.",
+  "about": "What comes next at each moment, with made-up words. Read by up-next.test.mjs and backend/tests/test_up_next.py. A line is [seconds or null, section, words]. A moment is [seconds, what it shows]: BIG is about to start, alone in the middle of the screen. small is the line underneath.",
   "songs": [
     {
       "name": "intro, verse, chorus, interlude, verse, outro",
       "lines": [[0, "Intro", ""], [12, "Verse 1", "ගමන යනවා අපි"], [18, "", "නුවර බලන්න"], [24, "Chorus", "හැමෝම එකතු වෙලා කියමු"], [30, "Interlude", ""], [39, "", ""], [48, "Verse 2", "සඳ එළියේ"], [54, "Outro", ""]],
-      "cues": [[0, "BIG Verse 1 in 12: ගමන යනවා අපි"], [2.5, "BIG Verse 1 in 10: ගමන යනවා අපි"], [8.9, "BIG Verse 1 in 4: ගමන යනවා අපි"], [9, "BIG Verse 1 ...: ගමන යනවා අපි"], [10.5, "BIG Verse 1 ..: ගමන යනවා අපි"], [11.9, "BIG Verse 1 .: ගමන යනවා අපි"], [12, "small: නුවර බලන්න"], [18, "small Chorus: හැමෝම එකතු වෙලා කියමු"], [23.9, "small Chorus: හැමෝම එකතු වෙලා කියමු"], [24, "small Verse 2: සඳ එළියේ"], [30, "BIG Verse 2 in 18: සඳ එළියේ"], [39, "BIG Verse 2 in 9: සඳ එළියේ"], [47, "BIG Verse 2 .: සඳ එළියේ"], [48, null], [54, null], [70, null]]
+      "cues": [[0, "small: ගමන යනවා අපි"], [6.9, "small: ගමන යනවා අපි"], [7, "BIG: ගමන යනවා අපි"], [11.9, "BIG: ගමන යනවා අපි"], [12, "small: නුවර බලන්න"], [18, "small: හැමෝම එකතු වෙලා කියමු"], [24, "small: සඳ එළියේ"], [30, "small: සඳ එළියේ"], [42.9, "small: සඳ එළියේ"], [43, "BIG: සඳ එළියේ"], [47.9, "BIG: සඳ එළියේ"], [48, null], [54, null], [70, null]]
     },
     {
       "name": "the title first, then the first line",
       "lines": [[20, "Verse", "la la"], [25, "", "na na"]],
-      "cues": [[0, "small Verse: la la"], [3.9, "small Verse: la la"], [4, "BIG Verse in 16: la la"], [18, "BIG Verse ..: la la"], [20, "small: na na"], [25, null]]
+      "cues": [[0, "small: la la"], [14.9, "small: la la"], [15, "BIG: la la"], [20, "small: na na"], [25, null]]
     },
     {
-      "name": "no time to take the title away",
-      "lines": [[5, "", "la"]],
-      "cues": [[0, "small: la"], [3, "small ..: la"], [4.5, "small .: la"], [5, null]]
+      "name": "a quick start still shows the title",
+      "lines": [[4, "", "la"]],
+      "cues": [[0, "small: la"], [1.9, "small: la"], [2, "BIG: la"], [4, null]]
     },
     {
       "name": "the next line has no time yet",
       "lines": [[0, "Intro", ""], [null, "Verse", "la la"], [null, "", "na"], [20, "", "da da"], [25, "Solo", ""], [null, "", "ma ma"]],
-      "cues": [[0, "BIG Verse: la la"], [19, "BIG Verse: la la"], [20, "small Solo: ma ma"], [25, "BIG: ma ma"], [90, "BIG: ma ma"]]
+      "cues": [[0, "small: la la"], [19, "small: la la"], [20, "small: ma ma"], [25, "small: ma ma"], [90, "small: ma ma"]]
     },
     {
-      "name": "a section whose first line has no time yet",
-      "lines": [[0, "A", "la"], [null, "B", ""], [10, "", "na"], [15, "", "da"]],
-      "cues": [[1, "small B: na"], [10, "small: da"]]
-    },
-    {
-      "name": "no section names, and a very short break",
+      "name": "a very short break",
       "lines": [[0, "", "la"], [6, "", ""], [7.5, "", "na"]],
-      "cues": [[3, "small: na"], [6, "BIG ..: na"], [7.5, null]]
+      "cues": [[3, "small: na"], [6, "BIG: na"], [7.5, null]]
     },
     {
-      "name": "the same name twice",
-      "lines": [[0, "Chorus", "la"], [6, "Chorus", "la"]],
-      "cues": [[1, "small Chorus: la"], [6, null]]
+      "name": "only music",
+      "lines": [[0, "Intro", ""], [9, "Solo", ""]],
+      "cues": [[0, null], [9, null], [30, null]]
     },
-    { "name": "only music", "lines": [[0, "Intro", ""], [9, "Solo", ""]], "cues": [[0, null], [9, null], [30, null]] },
-    { "name": "nothing timed", "lines": [[null, "Verse", "la"]], "cues": [[0, null], [30, null]] }
+    {
+      "name": "nothing timed",
+      "lines": [[null, "Verse", "la"]],
+      "cues": [[0, null], [30, null]]
+    }
   ]
 }

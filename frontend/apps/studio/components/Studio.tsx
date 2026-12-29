@@ -2,7 +2,7 @@
 
 import { useEffect, type MouseEvent } from 'react';
 import icon from '@mike-eka/shared/assets/icon.svg';
-import { bringBackTyped, chooseFile, importSubs, isSubs, keepTyped, openAdd, readDraft } from '@/lib/adding';
+import { bringBackTyped, chooseFile, keepTyped, openAdd, readDraft } from '@/lib/adding';
 import { changeFill, focusCell, nudge, save, sendFix, setTapping, shift, singable, step, tap, undo } from '@/lib/editor';
 import { poll, refresh, show } from '@/lib/library';
 import { seek, startPlayer, togglePlay } from '@/lib/player';
@@ -153,7 +153,6 @@ function onDrag(e: DragEvent) {
   if (s.over !== over) { s.over = over; draw(); }
   const f = e.type === 'drop' && e.dataTransfer.files[0];
   if (!f) return;
-  if (isSubs(f)) { importSubs(f); return; }
   openAdd();
   s.add.from = 'file';
   chooseFile(f);

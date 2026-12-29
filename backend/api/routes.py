@@ -1,12 +1,11 @@
 """Every address the studio answers. Each one checks what it was sent, hands
 the work to a service, and sends back the result."""
 
-import math
 import os
 import re
 import shutil
 
-from ..services import conversion, downloads, subtitles, videos
+from ..services import conversion, downloads, videos
 from ..services.jobs import Jobs
 from ..services.problems import Problem
 from ..services.project import IMAGE_EXT, file_name, new_file, safe_join
@@ -166,30 +165,6 @@ def add_background(http, studio, q):
     http.send_json({"name": os.path.basename(path)})
 
 
-def read_subtitles(http, _studio, q):
-    """Only reads the file. The page puts the lines in the open song, where
-    they can be undone, and saves them like any other change."""
-    n = http.body_length(subtitles.MAX_FILE, "That subtitle file is over 1 MB. Choose a smaller one.")
-    http.send_json({"lines": subtitles.read(q.get("name", ""), http.rfile.read(n))})
-
-
-def write_subtitles(http, _studio, _q):
-    data = http.json_body()
-    lines, length = data.get("lines"), data.get("length")
-
-    def seconds(x):
-        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) and x >= 0
-
-    if (not isinstance(lines, list) or not (length is None or seconds(length))
-            or not all(isinstance(x, dict) and isinstance(x.get("lyric"), str)
-                       and (x.get("t") is None or seconds(x["t"])) for x in lines)):
-        raise Problem("That didn't make sense.")
-    made = subtitles.to_srt([{"t": x.get("t"), "lyric": x["lyric"]} for x in lines], length)
-    if not made["captions"]:
-        raise Problem("Time at least one line with words first.")
-    http.send_json(made)
-
-
 def retry_job(http, studio, _q):
     studio.jobs.retry(str(http.json_body().get("id", "")))
     http.send_json({"ok": True})
@@ -208,7 +183,6 @@ ROUTES = {
     "POST": {
         "/api/convert": add_song, "/api/song": save_song, "/api/video": make_video,
         "/api/background": add_background,
-        "/api/subtitles/read": read_subtitles, "/api/subtitles/write": write_subtitles,
         "/api/jobs/retry": retry_job, "/api/jobs/dismiss": dismiss_job,
     },
 }

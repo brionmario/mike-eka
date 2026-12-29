@@ -2,7 +2,7 @@
 
 import { useLayoutEffect } from 'react';
 import { activeLine, credit, singingTime, timedLines } from '@mike-eka/shared/sheet.js';
-import { layOutLyric, showCount, showNext } from '@mike-eka/shared/stage.js';
+import { layOutLyric, showNext } from '@mike-eka/shared/stage.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
 import { addPicture } from '@/lib/adding';
 import { changed, singable } from '@/lib/editor';
@@ -45,7 +45,7 @@ export function Details() {
             <label className="b file">Add a picture<input type="file" className="sr" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; addPicture(f); }} /></label>
             <button className="b" type="button" disabled={!ok} onClick={() => makeVideo(true)}>First 15 seconds</button>
             <button className="b" type="button" disabled={!ok} onClick={() => makeVideo(false)}>Export video</button>
-            <label className="tick" title="Shows the next line to sing during intros and breaks, with a countdown"><input type="checkbox" checked={s.upNext} onChange={(e) => { s.upNext = e.target.checked; draw(); }} />Show up next</label>
+            <label className="tick" title="Shows the next line just before the singing starts, after an intro or a break"><input type="checkbox" checked={s.upNext} onChange={(e) => { s.upNext = e.target.checked; draw(); }} />Show up next</label>
           </div>
           <div id="video-jobs">{s.jobs.filter((j) => j.kind === 'video' && j.song === s.open?.id).map((j) => <JobRow key={j.id} j={j} />)}</div>
         </fieldset>}
@@ -68,10 +68,9 @@ function Preview() {
   return (
     <div className="frame" aria-label="How it looks when sung">
       <p className="section" id="section" />
-      <p className="part-next" id="part-next" hidden />
+      <p className="part-next" id="part-next" hidden>Up next</p>
       <div className="now" id="now" />
       <p className="upcoming" id="upcoming" />
-      <div className="dots" id="dots" aria-hidden="true"><i /><i /><i /></div>
     </div>
   );
 }
@@ -95,7 +94,7 @@ export function drawStage() {
   const order: Line[] = live ? timed : s.lines;
   const i = line ? order.indexOf(line) : -1;
   // Paused on a line, it looks as it does when that line starts.
-  const time = live || (line && line === timed[at]) ? audio.currentTime : line?.t ?? Infinity; // no time, no countdown
+  const time = live || (line && line === timed[at]) ? audio.currentTime : line?.t ?? Infinity;
   const cue = line || live ? upNext(live ? named : s.lines, time, i) : null;
   const key = `${live}:${i}:${!!cue?.big}`;
   const now = $('now');
@@ -104,7 +103,7 @@ export function drawStage() {
     let section = '';
     for (let j = i; j >= 0 && !section; j--) section = (live ? named : order)[j].section;
     $('section').textContent = section;
-    showNext({ now, upcoming: $('upcoming'), pill: $('part-next') }, cue, line);
+    showNext({ now, upcoming: $('upcoming'), label: $('part-next'), section: $('section') }, cue, line);
     if (cue?.big) { /* the next line is there already */ } else if (line?.lyric.trim()) layOutLyric(now, line);
     else {
       now.className = 'now';
@@ -114,7 +113,6 @@ export function drawStage() {
     document.querySelector('#rows .playing')?.classList.remove('playing');
     if (live && line) document.querySelector(`#rows [data-line="${s.lines.indexOf(line)}"]`)?.classList.add('playing');
   }
-  showCount($('part-next'), $('dots'), cue);
   const wipe = now.querySelector<HTMLElement>('.wipe');
   if (wipe && live && line && !cue?.big) {
     const end = timed[at + 1] ? timed[at + 1].t : audio.duration || line.t! + 10;

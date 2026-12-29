@@ -139,14 +139,9 @@ a{color:inherit}
 .frame{background:url(./assets/stage.png) center/cover;width:min(100cqw,177.78cqh);aspect-ratio:16/9;container-type:inline-size;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4cqw;text-align:center}
 .section{position:absolute;left:3cqw;top:2.4cqw;font-size:max(16px,1.9cqw);font-weight:600;color:var(--muted)}
 .section{max-width:38cqw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.part-next{position:absolute;left:50%;top:8.4cqw;transform:translateX(-50%);max-width:94cqw;display:flex;align-items:baseline;gap:.6em;padding:.1em .8em;border-radius:1em;background:var(--grape);color:var(--coconut);font-size:max(16px,2.3cqw);line-height:1.5;font-weight:600;white-space:nowrap}
-.part-next[hidden]{display:none}
-.part-next b{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700}
-.part-next .left{color:var(--turmeric);font-weight:800;font-variant-numeric:tabular-nums}
-.part-next :empty{display:none}
+.part-next{position:absolute;left:50%;top:8.4cqw;transform:translateX(-50%);padding:.1em .8em;border-radius:1em;background:var(--grape);color:var(--coconut);font-size:max(16px,2.3cqw);line-height:1.5;font-weight:600;white-space:nowrap}
+.part-next[hidden],.section[hidden]{display:none}
 .waiting .wipe{background-image:none;color:var(--muted)}
-.tag{margin-right:.7em;padding:.1em .6em;border-radius:1em;background:var(--plum-up);color:var(--coconut);font-size:.6em;font-weight:600;vertical-align:.12em}
-.upcoming b{color:var(--turmeric);font-weight:700}
 .now{font-size:6.2cqw;line-height:1.45;font-weight:700;max-width:100%}
 .lyric{position:relative;display:inline-block;white-space:nowrap;padding:0 .12em}
 .has-chords .lyric{margin-top:.85em}
@@ -159,10 +154,6 @@ a{color:inherit}
 .up-song small{display:block;font-size:.6em;line-height:1.4;overflow-wrap:anywhere}
 .title-card small{display:block;overflow-wrap:anywhere;font-size:.5em;font-weight:600;color:var(--muted)}
 .upcoming{font-size:3.4cqw;line-height:1.5;height:1.5em;font-weight:600;color:var(--muted);max-width:94cqw}
-.dots{position:absolute;bottom:12cqw;display:flex;gap:1.6cqw;visibility:hidden}
-.dots.on{visibility:visible}
-.dots i{width:2.2cqw;height:2.2cqw;border-radius:50%;background:var(--turmeric)}
-.dots i.gone{background:var(--plum-up)}
 .stage-note{position:absolute;bottom:4cqw;font-size:max(18px,2cqw);font-weight:700}
 
 /* The words of a song that isn't timed yet */
@@ -237,8 +228,7 @@ a{color:inherit}
   #stage{flex:1 0 auto;min-height:62vh;container-type:inline-size;padding:0 12px}
   .paneled #stage{min-height:220px}
   .frame{background:none;width:100%;aspect-ratio:auto;min-height:220px;padding-top:calc(2.4cqw + 64px)}
-  .now{font-size:10cqw}.upcoming{font-size:5cqw;height:3em}.dots{bottom:0}
-  .page{align-self:auto;width:100%;overflow:visible;padding:60px 4px 104px}
+  .now{font-size:10cqw}.upcoming{font-size:5cqw;height:3em}  .page{align-self:auto;width:100%;overflow:visible;padding:60px 4px 104px}
   .section{max-width:calc(94cqw - 170px)}.part-next{top:calc(2.4cqw + 28px);font-size:18px}
   body:not(.staging) #start{position:sticky;bottom:12px}
   #dock{position:sticky;bottom:0;background:var(--plum)}

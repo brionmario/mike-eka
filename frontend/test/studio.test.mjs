@@ -78,7 +78,7 @@ test('times', () => {
   assert.deepEqual(lines.map((_, i) => outOfOrder(lines, i)), [false, false, true]);
 });
 
-test('imported subtitles keep their Sinhala, breaks and untimed lines when saved', () => {
+test('lines keep their Sinhala, breaks and untimed lines when saved', () => {
   const lines = [
     { t: 1.25, lyric: 'ශ්\u200dරී ලංකා' }, { t: 4, lyric: '' }, { t: null, lyric: 'විද්\u200dයාව' }, { t: 12.34, lyric: '<b>x</b>' },
   ];

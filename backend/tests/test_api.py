@@ -165,22 +165,6 @@ class Api(unittest.TestCase):
             r, body = self.ask("/api/track?id=a", Range=ask)
             self.assertEqual((r.status, body), (status, data), ask)
 
-    def test_subtitles(self):
-        lines = [{"t": 1, "lyric": "ශ්\u200dරී ලංකා"}, {"t": None, "lyric": "later"}]
-        body = json.dumps({"lines": lines, "length": 5})
-        r, made = self.ask("/api/subtitles/write", body)
-        self.assertEqual((r.status, made["captions"], made["untimed"]), (200, 1, 1))
-        r, got = self.ask("/api/subtitles/read?name=a.SRT", made["text"].encode())
-        self.assertEqual((r.status, got["lines"]), (200, [{"t": 1.0, "lyric": "ශ්\u200dරී ලංකා"}]))
-        for path, sent in (("/api/subtitles/write", body), ("/api/subtitles/read?name=a.srt", made["text"].encode())):
-            for headers in ({"Origin": "https://evil.example"}, {"Origin": None}, {"Host": "evil.example"}):
-                self.assertEqual(self.ask(path, sent, **headers)[0].status, 403)
-        for bad in ('{"lines": 1}', '{"lines": [{"t": NaN, "lyric": "a"}]}', '{"lines": [{"t": -1, "lyric": "a"}]}',
-                    '{"lines": [{"t": 1}]}', '{"lines": []}', "[]", "x"):
-            self.assertEqual(self.ask("/api/subtitles/write", bad)[0].status, 400, bad)
-        self.assertEqual(self.ask("/api/subtitles/read?name=a.srt", b"x", Content_Length=str(1024 * 1024 + 1))[0].status, 413)
-        self.assertEqual(self.ask("/api/subtitles/read?name=a.txt", b"x")[0].status, 400)
-
     def test_a_picture_never_replaces_another(self):
         names = [self.ask("/api/background?name=../a.png", b)[1]["name"] for b in (b"1", b"2")]
         self.assertEqual(names, ["a.png", "a-2.png"])

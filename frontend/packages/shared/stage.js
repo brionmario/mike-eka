@@ -59,26 +59,15 @@ export function layOutLyric(now, line, withChords = true) {
   }
 }
 
-const tag = (text) => make('small', 'tag', text);
-
-// The next line to sing, from upNext(). With nothing to sing now it takes the
-// middle, exactly where it will be sung, and the passage's own chords go under
-// it. Otherwise it's the small line underneath.
-export function showNext({ now, upcoming, pill }, cue, line, withChords = true) {
-  if (cue?.big) {
-    layOutLyric(now, cue, withChords);
-    now.classList.add('waiting');
-    const own = withChords && line?.chords.trim().split(/\s+/).join(' ');
-    upcoming.replaceChildren(...(line ? [own ? tag('Playing now') : '', own ? make('b', '', own) : '♪'] : []));
-  } else upcoming.replaceChildren(...(cue ? [cue.name && line ? tag(cue.name) : '', cue.lyric] : []));
-  pill.hidden = !cue?.big;
-  if (cue?.big) pill.replaceChildren(make('span', '', 'Up next'), make('b', '', cue.name), make('span', 'left', ''));
-}
-
-export function showCount(pill, dots, cue) {
-  const left = pill.querySelector('.left');
-  if (left) left.textContent = cue?.left ? `in ${cue.left}` : '';
-  if (!dots) return;
-  dots.classList.toggle('on', !!cue?.dots);
-  if (cue?.dots) [...dots.children].forEach((d, k) => d.classList.toggle('gone', k < 3 - cue.dots));
+// The next line to sing, from upNext(). When it's about to start it's alone in the
+// middle, exactly where it will be sung. Otherwise it's the small line underneath.
+export function showNext({ now, upcoming, label, section }, cue, line, withChords = true) {
+  const big = !!cue?.big;
+  label.hidden = !big;
+  section.hidden = big;
+  upcoming.textContent = big ? '' : cue?.lyric || '';
+  if (!big) return;
+  layOutLyric(now, cue, withChords); // with its chords, so it doesn't move when they show
+  now.querySelectorAll('.chord').forEach((el) => el.remove());
+  now.classList.add('waiting');
 }

@@ -5,7 +5,7 @@ import { timedLines } from '@mike-eka/shared/sheet.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
 
 const { songs } = JSON.parse(await readFile(new URL('up-next.json', import.meta.url), 'utf8'));
-const says = (c) => c && `${[c.big ? 'BIG' : 'small', c.name, c.left && `in ${c.left}`, '.'.repeat(c.dots)].filter(Boolean).join(' ')}: ${c.lyric}`;
+const says = (c) => c && `${c.big ? 'BIG' : 'small'}: ${c.lyric}`;
 
 for (const { name, lines: raw, cues } of songs) {
   test(`up next: ${name}`, () => {

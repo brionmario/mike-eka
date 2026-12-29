@@ -267,9 +267,13 @@ def draw_chord_row(draw, chord_line, lyric, lyric_x, y, lyric_font, chord_font):
 
 
 def render_block(bg, block, nxt, meta, fonts, cue=None):
-    """One line's picture. `cue` is from up_next: with nothing to sing, the next
-    line takes the middle, where it will be sung, and this passage's chords go
-    under it. Without one, `nxt` is the block to show underneath."""
+    """One line's picture. `cue` is from up_next: when the next line is about to
+    start, it's alone in the middle, where it will be sung. Without one, `nxt` is
+    the block to show underneath."""
+    if cue and cue.big:
+        return draw_up_next(bg.copy(), cue, fonts)
+    if cue:
+        nxt = Block(None, cue.chords, cue.lyric, None)
     img = bg.copy()
     draw = ImageDraw.Draw(img)
     f_lyric, f_chord, f_next, f_next_chord, f_header, f_mark = fonts
@@ -289,19 +293,6 @@ def render_block(bg, block, nxt, meta, fonts, cue=None):
         )
 
     ny = H / 2 + 150
-    if cue and cue.big:
-        block, passage = Block(None, cue.chords, cue.lyric, None), block
-        nxt = None
-        own = " ".join((passage.chords or "").split())
-        if own:
-            label = "Playing now   "
-            f_own = fit(draw, own, f_chord, W - 144 - text_w(draw, label, f_header))
-            x = (W - text_w(draw, label, f_header) - text_w(draw, own, f_own)) / 2
-            draw.text((x, ny + 46), label, font=f_header, fill=COL_NEXT, anchor="ls")
-            draw.text((x + text_w(draw, label, f_header), ny + 46), own, font=f_own, fill=COL_CHORD, anchor="ls")
-    elif cue:
-        nxt = Block(None, cue.chords, cue.lyric, cue.name)
-
     if block.lyric:
         f_lyric = fit(draw, block.lyric, f_lyric)
         lw = text_w(draw, block.lyric, f_lyric)
@@ -310,7 +301,7 @@ def render_block(bg, block, nxt, meta, fonts, cue=None):
         draw_chord_row(
             draw, block.chords, block.lyric, lx, ly - SZ_CHORD - 34, f_lyric, f_chord
         )
-        draw.text((lx, ly), block.lyric, font=f_lyric, fill=COL_WAITING if cue and cue.big else COL_LYRIC)
+        draw.text((lx, ly), block.lyric, font=f_lyric, fill=COL_LYRIC)
     else:
         # Chords-only block: an intro, solo or break.
         label = block.chords.strip() if block.chords else "♪"
@@ -323,15 +314,9 @@ def render_block(bg, block, nxt, meta, fonts, cue=None):
         )
 
     if nxt is not None and nxt.lyric:
-        name = f"{nxt.mark}   " if cue and nxt.mark else ""
-        f_name = name and fit(draw, name, face(name, f_header, f_next), W * 0.3)
-        nw = text_w(draw, name, f_name)
-        f_next = fit(draw, nxt.lyric, f_next, W - 144 - nw)
-        nx = (W - nw - text_w(draw, nxt.lyric, f_next)) / 2
+        f_next = fit(draw, nxt.lyric, f_next, W - 144)
+        nx = (W - text_w(draw, nxt.lyric, f_next)) / 2
         base = ny + f_next.getmetrics()[0]
-        if name:
-            draw.text((nx, base), name, font=f_name, fill=COL_MARK, anchor="ls")
-        nx += nw
         draw_chord_row(
             draw, nxt.chords, nxt.lyric, nx, ny - SZ_NEXT_CHORD - 16, f_next, f_next_chord
         )
@@ -341,23 +326,14 @@ def render_block(bg, block, nxt, meta, fonts, cue=None):
 
 
 def draw_up_next(img, cue, fonts):
-    """The label over a waiting line, with its countdown, then three dots."""
+    """The label, and the line that's about to start."""
     draw = ImageDraw.Draw(img)
-    latin, sinhala = fonts[1], fonts[2]
-    ends = [("Up next", latin, COL_LYRIC)], [(f"in {cue.left}", latin, COL_CHORD)] if cue.left else []
-    gap = 28
-    room = W - 144 - 56 - sum(text_w(draw, s, font) + gap for part in ends for s, font, _ in part)
-    middle = [(cue.name, fit(draw, cue.name, face(cue.name, latin, sinhala), room), COL_LYRIC)] if cue.name else []
-    parts = [*ends[0], *middle, *ends[1]]
-    wide = sum(text_w(draw, s, font) for s, font, _ in parts) + gap * (len(parts) - 1)
-    x = (W - wide) / 2
-    draw.rounded_rectangle([x - 32, 196, x + wide + 32, 268], radius=36, fill=COL_CUE)
-    for s, font, colour in parts:
-        draw.text((x, 248), s, font=font, fill=colour, anchor="ls")
-        x += text_w(draw, s, font) + gap
-    for k in range(3 if cue.dots else 0):
-        x = W / 2 + (k - 1) * 72
-        draw.ellipse([x - 20, H - 218, x + 20, H - 178], fill=COL_CHORD if k >= 3 - cue.dots else COL_BAR_BG)
+    f_label = fonts[1]
+    half = text_w(draw, "Up next", f_label) / 2
+    draw.rounded_rectangle([W / 2 - half - 32, 196, W / 2 + half + 32, 268], radius=36, fill=COL_CUE)
+    draw.text((W / 2 - half, 248), "Up next", font=f_label, fill=COL_LYRIC, anchor="ls")
+    f_lyric = fit(draw, cue.lyric, fonts[0])
+    draw.text(((W - text_w(draw, cue.lyric, f_lyric)) / 2, H / 2 - SZ_LYRIC / 2 - 40), cue.lyric, font=f_lyric, fill=COL_WAITING)
     return img
 
 
@@ -395,7 +371,7 @@ def main():
     ap.add_argument("--lyric-font", default=DEFAULT_LYRIC_FONT)
     ap.add_argument("--chord-font", default=DEFAULT_CHORD_FONT)
     ap.add_argument("--no-progress", action="store_true", help="hide the progress bar")
-    ap.add_argument("--no-up-next", action="store_true", help="don't show the next line during intros and breaks")
+    ap.add_argument("--no-up-next", action="store_true", help="don't show the next line just before the singing starts")
     ap.add_argument("--background", help="preset name or image path "
                                          f"(presets: {', '.join(BG_PRESETS)})")
     ap.add_argument("--scrim", type=float, default=0.55,
@@ -478,8 +454,6 @@ def main():
                 base = cache[idx, waiting]
 
             frame = base.copy()
-            if waiting:
-                draw_up_next(frame, cue, fonts)
             if not args.no_progress:
                 draw_progress(frame, t / duration if duration else 0)
             frame.save(os.path.join(tmp, f"f{n:06d}.png"))

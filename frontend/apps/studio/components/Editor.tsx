@@ -2,8 +2,8 @@
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import pink from '@mike-eka/shared/assets/head-pink.svg';
-import { exportSubs, importSubs, openPaste } from '@/lib/adding';
-import { fillAll, downloadSheet, after, chordsChecked, enterCell, fold, focusCell, insert, isFolded, removeLine, select, setTapping, setTime, shift, singable, tap, typeIn, wordsOf } from '@/lib/editor';
+import { openPaste } from '@/lib/adding';
+import { fillAll, downloadSheet, after, chordsChecked, enterCell, fold, focusCell, insert, isFolded, removeLine, select, setTapping, setTime, shift, tap, typeIn, wordsOf } from '@/lib/editor';
 import { firstPlace, sectionAt, sectionsOf } from '@/lib/sections.js';
 import { PUBLIC, dropDraft, hasDraft } from '@/lib/published';
 import { reopen } from '@/lib/library';
@@ -38,15 +38,9 @@ export function Editor() {
           <summary className="b">More</summary>
           <div onClick={() => { more.current!.open = false; }}>
             <button className="b" type="button" title="Give every line the fill speed of this one" disabled={!line} onClick={fillAll}>Use this fill speed for every line</button>
-            {PUBLIC ? (
-              <>
-                <button className="b" type="button" title="Download the words and times as a text file" onClick={downloadSheet}>Download the song sheet</button>
-                <button className="b" type="button" title="Forget your changes in this browser" disabled={!on || !(s.dirty || hasDraft(s.open!.id))}
-                  onClick={() => { s.replacing = { text: 'This forgets your changes to this song in this browser. You can’t undo it.', use: () => { dropDraft(s.open!.id); reopen(); } }; draw(); }}>Go back to the published words</button>
-              </>
-            ) : <><label className="b file" title="Fill in words and times from an .srt, .vtt or .lrc file">Import a subtitle file
-              <input type="file" className="sr" accept=".srt,.vtt,.lrc" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; importSubs(f); }} /></label>
-            <button className="b" type="button" title="Download the timed words as an .srt file, ready for YouTube" disabled={!singable()} onClick={() => exportSubs()}>Export a subtitle file</button></>}
+            <button className="b" type="button" title="Download the lyrics and times as a text file" onClick={downloadSheet}>Download the song sheet</button>
+            {PUBLIC && <button className="b" type="button" title="Forget your changes in this browser" disabled={!on || !(s.dirty || hasDraft(s.open!.id))}
+              onClick={() => { s.replacing = { text: 'This forgets your changes to this song in this browser. You can’t undo it.', use: () => { dropDraft(s.open!.id); reopen(); } }; draw(); }}>Go back to the published words</button>}
           </div>
         </details>
         <span className="grow" />

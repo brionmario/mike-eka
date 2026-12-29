@@ -25,11 +25,10 @@ the right, the timeline along the bottom.
 4. **Sing it** saves and opens the song on the party screen. **Export video**
    makes a file in `videos/`.
 
-During an intro or a break, singers see **Up next**: the whole next line, where
-it will be sung, with a countdown. Name the part in **Section** (`Chorus`,
-`Verse 2`, `Interlude`) and its name shows too. A break needs a line of its own,
-from **Add break**, timed to when the singing stops. Untick **Show up next** to
-leave this out of a video.
+In the last 5 seconds before the singing starts, after an intro or a break,
+singers see only **Up next** and the line that's coming. A break needs a line of
+its own, from **Add break**, timed to when the singing stops. Untick **Show up
+next** to leave this out of a video.
 
 Each section has a heading. Drag it by its grip, or use its arrows, to move the
 whole section. **Sections only** hides the lines to make that easier. Times
@@ -37,10 +36,8 @@ belong to the recording, so a section keeps them only if the song still runs in
 order; otherwise that section needs timing again, and **Undo** puts it back.
 Lines above the first section name stay first.
 
-**More** has two extras. **Import a subtitle file** fills in words and times
-from an `.srt`, `.vtt` or `.lrc` file. **Export a subtitle file** downloads the
-timed words as `.srt` to add to the video on YouTube. A caption lasts until the
-next line or break, or 10 seconds at most.
+**More** can give every line the same fill speed, or download the song sheet: a
+text file with the lyrics, chords and times.
 
 | Key | Action |
 |---|---|

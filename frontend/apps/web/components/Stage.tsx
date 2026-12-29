@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { activeLine, credit, singingTime } from '@mike-eka/shared/sheet.js';
-import { layOutLyric, showCount, showNext } from '@mike-eka/shared/stage.js';
+import { layOutLyric, showNext } from '@mike-eka/shared/stage.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
 import { PACES, audio, draw, fixUrl, goHome, s, save, song, type Line, type SheetLine, type Song } from '@/lib/party';
 import { BackButton, Icon } from './bits';
@@ -35,10 +35,9 @@ export function Stage() {
       {x.needs ? <Page key={s.cur!.n} x={x} /> : (
       <div className="frame">
         <p className="section" id="section" />
-        <p className="part-next" id="part-next" hidden />
+        <p className="part-next" id="part-next" hidden>Up next</p>
         <div className="now" id="now" />
         <p className="upcoming" id="upcoming" />
-        <div className="dots" id="dots" aria-hidden="true"><i /><i /><i /></div>
         <div className="stage-note" role="alert">{s.note}</div>
       </div>
       )}
@@ -167,8 +166,6 @@ export function drawLyrics() {
     const end = x.lines[i + 1] ? x.lines[i + 1].t : length || line.t + 10;
     wipe.style.setProperty('--p', `${Math.min(100, ((t - line.t) / singingTime(line, end)) * 100).toFixed(1)}%`);
   }
-  // After a break, three dots count the singer back in.
-  showCount($('part-next'), $('dots'), cue);
 }
 
 function drawProgress() {
@@ -196,7 +193,7 @@ function layOutLine(x: Song, i: number, cue: ReturnType<typeof upNext>) {
   let section = '';
   for (let j = i; j >= 0 && !section; j--) section = x.lines[j].section;
   $('section').textContent = section;
-  showNext({ now, upcoming: $('upcoming'), pill: $('part-next') }, cue, line, s.chords);
+  showNext({ now, upcoming: $('upcoming'), label: $('part-next'), section: $('section') }, cue, line, s.chords);
   if (cue?.big) return;
   if (!line) now.replaceChildren(make('div', 'title-card', make('b', '', x.title), make('small', '', credit(x as Required<Song>))));
   else if (!line.lyric) {

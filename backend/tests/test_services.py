@@ -377,18 +377,6 @@ class Videos(Case):
                 videos.make(self.p, self.sheets, runner, lambda *_: None, "a", up_next=up_next)
             self.assertEqual("--no-up-next" in runner.run.call_args[0][0], not up_next)
 
-    def test_a_long_section_name_stays_on_the_picture(self):
-        from backend.services import renderer as r
-        from backend.services.upnext import Cue
-        fonts = [r.load_font(path, 46, "x") for path in (r.DEFAULT_LYRIC_FONT, r.DEFAULT_CHORD_FONT, r.DEFAULT_LYRIC_FONT)]
-        for name in ("Chorus", "හැමෝම එකතු වෙලා කියන කොටස " * 6):
-            cue = Cue(1, "ගමන යනවා", "", name, True, 18, 0)
-            img = r.draw_up_next(r.Image.new("RGB", (r.W, r.H)), cue, fonts)
-            left, top, right, bottom = img.getbbox()
-            self.assertGreaterEqual(left, 60)
-            self.assertLessEqual(right, r.W - 60)
-            self.assertTrue(180 < top < bottom < 280)
-
     def test_a_waiting_line_is_where_it_will_be_sung(self):
         from backend.services import renderer as r
         from backend.services.upnext import Line, up_next
@@ -396,9 +384,10 @@ class Videos(Case):
         bg = r.Image.new("RGB", (r.W, r.H))
         for words in ("ගමන යනවා", "සිංදුවක් කියන්න " * 9):
             sung = r.Block(10, "D     A", words.strip(), None)
-            cue = up_next([Line(0, "Intro", None), Line(10, None, words, "D     A")], 2)
-            ink = [r.render_block(bg, b, None, {}, fonts, c).crop((0, 300, r.W, 640)).convert("L").point(lambda v: 255 * (v > 90)).getbbox()
+            cue = up_next([Line(0, "Intro", None), Line(10, None, words, "D     A")], 6)
+            ink = [r.render_block(bg, b, None, {}, fonts, c).crop((0, 440, r.W, 640)).convert("L").point(lambda v: 255 * (v > 90)).getbbox()
                    for b, c in ((r.Block(0, None, None, None), cue), (sung, None))]
+            self.assertIsNotNone(ink[0])
             self.assertEqual(ink[0], ink[1])
 
     def test_a_failed_video_leaves_the_old_one(self):
