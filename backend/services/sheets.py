@@ -20,7 +20,7 @@ WORDS = "words.txt"
 TRACK = "track.mp3"
 ORIGINAL = "original.mp3"
 
-STAMP = re.compile(r"^\s*\[([0-9:.]+|--:--)\]")
+STAMP = re.compile(r"^\s*\[([0-9:.]+|--:--)(?:\s+[0-9.]+x)?\]")
 
 
 def header(text):

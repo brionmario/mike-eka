@@ -4,18 +4,19 @@ import { useRef } from 'react';
 import { EVERYONE, names } from '@mike-eka/shared/lineup.js';
 import { matches } from '@mike-eka/shared/search.js';
 import { credit } from '@mike-eka/shared/sheet.js';
-import { addToPlaylist, closeAsk, closePanel, colour, commitName, draw, drawNow, openAsk, openLineup, openSong, pick, s, surprise, type Song } from '@/lib/party';
+import { addToPlaylist, closeAsk, closePanel, colour, commitName, draw, drawNow, fixUrl, openAsk, openLineup, openSong, pick, s, surprise, type Song } from '@/lib/party';
 import { Ask, Requests } from './Ask';
 import { BackButton, Head, Icon } from './bits';
 import { LineupButton } from './Lineup';
 
-const TAGS: Record<string, string> = { party: 'Party', slow: 'Slow', duet: 'Duets' };
+const TAGS: Record<string, string> = { party: 'Party', slow: 'Slow', duet: 'Duets', help: 'Help needed' };
 
 export function Book({ hidden }: { hidden: boolean }) {
   const search = useRef<HTMLInputElement>(null);
   const tags = Object.keys(TAGS).filter((t) => s.songs.some((x) => x.tags.includes(t)));
-  const filter = tags.includes(s.filter) ? s.filter : 'all';
-  const found = s.songs.filter((x) => (filter === 'all' || x.tags.includes(filter)) && (!s.q.trim() || matches(x, s.q)));
+  const kinds = ['all', ...tags, ...(s.songs.some((x) => x.needs) ? ['help'] : [])];
+  const filter = kinds.includes(s.filter) ? s.filter : 'all';
+  const found = s.songs.filter((x) => (filter === 'all' || (filter === 'help' ? x.needs : x.tags.includes(filter))) && (!s.q.trim() || matches(x, s.q)));
 
   return (
     <section id="book" aria-label="Songs" hidden={hidden}>
@@ -36,7 +37,7 @@ export function Book({ hidden }: { hidden: boolean }) {
             <button className="btn pink big only-lobby" type="button" disabled={!s.songs.length} onClick={surprise}>Surprise us</button>
           </div>
           <div className="filters">
-            {tags.length > 0 && ['all', ...tags].map((t) => (
+            {kinds.length > 1 && kinds.map((t) => (
               <button key={t} type="button" className="btn quiet" aria-pressed={filter === t} onClick={() => { s.filter = t; draw(); }}>{TAGS[t] || 'All songs'}</button>
             ))}
             <button type="button" className="btn ask" onClick={openAsk}>Request a song</button>
@@ -92,7 +93,8 @@ function SongCard({ x }: { x: Song }) {
         drawNow();
         if (!open) card.current!.scrollIntoView({ block: 'nearest' });
       }}>
-        <span><b>{x.title}</b><small>{[x.titleEn, credit(x as Required<Song>)].filter(Boolean).join(' · ')}</small></span>
+        <span><b>{x.title}</b><small>{[x.titleEn, credit(x as Required<Song>)].filter(Boolean).join(' · ')}</small>
+          {x.needs && <em className="flag">{x.needs === 'words' ? 'Help needed: no words yet' : 'Help needed: not timed yet'}</em>}</span>
         <Icon size={44} box={44} path="M22 13V31M13 22H31" cls="plus" />
       </button>
       {open && <WhoPicker x={x} />}
@@ -118,6 +120,17 @@ function WhoPicker({ x }: { x: Song }) {
       <button type="button" className="btn dark big" onClick={() => { commitName(); addToPlaylist(x.id, s.picked); }}>
         Add for {names(who)}
       </button>
+      <Help x={x} />
     </div>
+  );
+}
+
+function Help({ x }: { x: Song }) {
+  return (
+    <p className="help">
+      {x.needs === 'words' && 'Nobody has added the words yet. '}
+      {x.needs === 'timing' && 'You’ll see all the words on a page, because they don’t follow the music yet. '}
+      <a href={fixUrl(x.id)}>{x.needs === 'words' ? 'Add the words' : x.needs ? 'Help time them' : 'Something wrong with the words? Fix them'}</a>
+    </p>
   );
 }

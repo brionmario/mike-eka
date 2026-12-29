@@ -7,7 +7,8 @@ repo="${1:?usage: $0 owner/repo}"
 
 echo "==> Labels"
 gh label create song-request --repo "$repo" --force --color FFC22E --description "Someone asked for a song"
-gh label create accepted     --repo "$repo" --force --color 12B5A5 --description "Yes to this song: opens a pull request"
+gh label create song-fix     --repo "$repo" --force --color FFC22E --description "Someone sent words or timing for a song"
+gh label create accepted     --repo "$repo" --force --color 12B5A5 --description "Yes to this: opens a pull request"
 gh label create needs-words  --repo "$repo" --force --color FF3D7F --description "The track is ready, the words aren't"
 gh label create convert      --repo "$repo" --force --color 6B2FA0 --description "Make the karaoke track again"
 

@@ -28,14 +28,15 @@ export async function answer(path: string, json?: unknown) {
   const { pathname, searchParams } = new URL(path, 'http://x');
   if (pathname === '/api/jobs') return { jobs: [] };
   if (pathname === '/api/state') {
-    const { songs } = await (await file('songs.json')).json() as { songs: { id: string; title: string; artist: string; cover?: string; lines: { lyric: string }[] }[] };
+    type Words = { t: number | null; chords: string; lyric: string }[];
+    const { repo, songs } = await (await file('songs.json')).json() as { repo: string; songs: { id: string; title: string; artist: string; cover?: string; lines: Words; sheet?: Words }[] };
     return {
       dashboard: `${SITE}/`,
-      songs: songs.map(({ id, title, artist, cover = '', lines }) => {
+      repo,
+      songs: songs.map(({ id, title, artist, cover = '', lines, sheet }) => {
         const draft = mine(id);
         const { meta, all } = draft === null ? { meta: {}, all: [] } : parseSheet(draft) as unknown as { meta: Record<string, string>; all: never[] };
-        const sung = lines.filter((l) => l.lyric).length;
-        return { id, title, artist, cover, track: true, words: sung, timed: sung, ...meta, ...(draft === null ? {} : stats(all)) };
+        return { id, title, artist, cover, track: true, ...meta, ...stats(draft === null ? sheet || lines : all) };
       }),
     };
   }

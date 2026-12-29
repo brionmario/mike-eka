@@ -39,10 +39,10 @@ export function writeSheet(old, meta, lines) {
   const { notes } = parseSheet(old);
   if (notes.length) out.push(...notes, '');
   for (const l of lines) {
-    out.push(`[${formatTime(l.t)}] ${oneLine(l.section)}`.trimEnd());
+    out.push(`[${formatTime(l.t)}${l.fill && l.fill !== 1 ? ` ${l.fill}x` : ''}] ${oneLine(l.section)}`.trimEnd());
     if (l.chords.trim()) out.push(l.chords.replace(/\t/g, ' ').trimEnd());
     // A lyric can't start like a comment or a time, or it would be read as one.
-    const lyric = l.lyric.trim().replace(/^(#|\[(?=[0-9:.-]+\]))+/, '').trim();
+    const lyric = l.lyric.trim().replace(/^(#|\[(?=[0-9:.-]+(?:\s+[0-9.]+x)?\]))+/, '').trim();
     if (lyric) out.push(lyric);
     if (l.notes) out.push(...l.notes);
     out.push('');
@@ -102,7 +102,7 @@ export function sortText(text, title = '') {
   for (const line of text.replace(/\r\n?/g, '\n').replace(/[\u200b\ufeff]/g, '').split('\n')) {
     let raw = expandTabs(line.replace(/[\u00a0\u2000-\u200a\u202f\u3000]/g, ' ')).trimEnd();
     if (!raw.trim()) { gap = true; continue; }
-    const timed = raw.match(/^\s*\[(\d+:\d+(?:\.\d+)?)\]\s*(.*)$/);
+    const timed = raw.match(/^\s*\[(\d+:\d+(?:\.\d+)?)(?:\s+[\d.]+x)?\]\s*(.*)$/);
     if (timed) {
       if (timed[2].trim()) items.push({ kind: 'words', text: timed[2].trim(), t: parseTime(timed[1]), gap });
     } else {

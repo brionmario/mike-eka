@@ -28,6 +28,7 @@ and a **studio** that turns a recording into a karaoke track.
 - Pick songs, choose who sings each one, and pass the mic when it's their turn.
 - **Up next** counts down to the next line during intros and breaks.
 - Search in Sinhala or English, and request songs that aren't there yet.
+- Songs without timing show their words on a page, and anyone can help time them.
 
 **In the studio**
 

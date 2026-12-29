@@ -1,10 +1,13 @@
 // Finds the songs. Only for Node: the local party site and publish.mjs.
 //
-// Each song has a folder, songs/<id>/. It's published when it has all three:
+// Each song has a folder, songs/<id>/. It's published when it has the first two:
 //   song.json    title, artist, permission to publish, and
 //                cover if someone else sings it
 //   track.mp3    the karaoke track
 //   words.txt    the words, with timing
+//
+// Words or times can still be missing. The song is then published asking for
+// help (`needs`), with every line in `sheet`, and the words show as a page.
 //
 // Your own songs are there too. With no song.json they stay on this computer.
 import { existsSync } from 'node:fs';
@@ -36,14 +39,11 @@ export async function collectSongs(root, { mine = false } = {}) {
     if (!info.title && !info.titleEn) missing.push('a title');
     if (!String(info.permission || '').trim()) missing.push('"permission": who said this song can be published');
     if (!existsSync(audio)) missing.push(`the track (songs/${id}/track.mp3)`);
-    const untimed = sheet.all.filter((l) => l.t === null && l.lyric).length;
-    if (!sheet.lines.some((l) => l.lyric)) missing.push(`words with [m:ss] times (songs/${id}/words.txt)`);
-    else if (untimed) missing.push(`times for ${untimed} more ${untimed === 1 ? 'line' : 'lines'} (songs/${id}/words.txt)`);
     if (missing.length) {
       problems.push({ id, missing });
       continue;
     }
-    songs.push({ ...describe(id, info), lines: sheet.lines.map(sung), audio: `tracks/${id}.mp3`, file: audio });
+    songs.push({ ...describe(id, info), ...wordsOf(sheet), audio: `tracks/${id}.mp3`, file: audio });
   }
 
   if (mine) {
@@ -52,12 +52,13 @@ export async function collectSongs(root, { mine = false } = {}) {
       const file = inside(id, 'track.mp3');
       const words = !finished.includes(id) && existsSync(file) && await read(inside(id, 'words.txt'));
       if (!words) continue;
-      const { meta, lines } = parseSheet(words);
+      const sheet = parseSheet(words);
+      const { meta } = sheet;
       // One waiting to be published can be tried out once it has words.
-      if (published.includes(id) && !lines.some((l) => l.lyric)) continue;
+      if (published.includes(id) && !sheet.all.some((l) => l.lyric)) continue;
       songs.push({
         ...describe(id, { titleEn: meta.title || id, artist: meta.artist, cover: meta.cover }),
-        lines: lines.map(sung),
+        ...wordsOf(sheet),
         audio: `tracks/${id}.mp3`,
         file,
       });
@@ -66,7 +67,22 @@ export async function collectSongs(root, { mine = false } = {}) {
   return { songs, problems };
 }
 
-const sung = ({ t, chords, lyric, section, then }) => ({ t, chords, lyric, section, then });
+const sung = ({ t, chords, lyric, section, then, fill }) => ({ t, chords, lyric, section, then, ...(fill && { fill }) });
+
+// What a song is still waiting for: 'words', 'timing', or nothing.
+export function needsOf(all) {
+  const lyrics = all.filter((l) => l.lyric.trim());
+  if (!lyrics.length) return 'words';
+  return lyrics.some((l) => l.t === null) ? 'timing' : null;
+}
+
+function wordsOf({ lines, all }) {
+  const needs = needsOf(all);
+  return {
+    lines: lines.map(sung),
+    ...(needs && { needs, sheet: all.map(({ t, chords, lyric, section }) => ({ t, chords, lyric, section })) }),
+  };
+}
 
 function describe(id, info) {
   return {

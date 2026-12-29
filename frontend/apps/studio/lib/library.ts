@@ -1,6 +1,7 @@
 // The list of songs, the converter's jobs, and which song is open.
 import { save, openSong, setTapping, startTiming, trackReady } from './editor';
 import { audio, requestVideo } from './player';
+import { PUBLIC } from './published';
 import { api, attempt, draw, drawNow, focusTable, s, showPanel, toast, type Job } from './state';
 
 export async function refresh() {
@@ -91,6 +92,10 @@ export async function show() {
   const timing = s.timeNext === (s.open as { id: string }).id;
   s.timeNext = null;
   if (timing) startTiming();
+  else if (PUBLIC && s.lines.some((l) => l.t === null && l.lyric.trim())) {
+    focusTable();
+    toast('This song needs help with its timing. Play it, and tap as each line starts.', { action: 'Start', stay: true, go: startTiming });
+  }
   else if (s.lines.length) focusTable();
   else document.getElementById('paste')?.focus({ preventScroll: true });
 }

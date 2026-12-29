@@ -1,9 +1,11 @@
 // The open song: its lines, sections and times.
-import { parseSheet } from '@mike-eka/shared/sheet.js';
+import { fixLink } from '@mike-eka/shared/requests.js';
+import { FILLS, parseSheet } from '@mike-eka/shared/sheet.js';
 import { audio, loadTrack, play, seek } from './player';
 import { firstPlace, moveSection, sectionAt, sectionsOf } from './sections.js';
 import { api, attempt, clamp, draw, drawNow, dropUndo, focusTable, s, showPanel, toast, type Line } from './state';
-import { checked, formatTime, newLine, stats, writeSheet } from './words.js';
+import { PUBLIC } from './published';
+import { checked, formatTime, newLine, sheetBody, stats, writeSheet } from './words.js';
 
 export const isFolded = () => s.folded && s.lines.some((l) => l.section.trim());
 export const converting = (id: string) => s.jobs.find((j) => j.kind === 'convert' && j.song === id && j.state !== 'done');
@@ -99,6 +101,14 @@ export const save = attempt(async () => {
   if (row) Object.assign(row, { title: s.title.trim() || open.id, artist: s.artist.trim(), cover: s.cover.trim(), ...stats(parseSheet(text).all) });
   draw();
   return true;
+});
+
+// From the public studio, changes go to GitHub, where someone checks them.
+export const sendFix = attempt(async () => {
+  if (!s.open || !(await save())) return;
+  toast();
+  s.fix = await fixLink(s.repo, { id: s.open.id, title: s.title.trim() || s.open.id, sheet: sheetBody(s.lines) });
+  draw();
 });
 
 // ---------------------------------------------------------------- lines
@@ -213,6 +223,35 @@ export function shift(k: number, to: number) {
   if (made.lost) toast(`${name} moved. ${made.lost === 1 ? 'Its line needs' : `Its ${made.lost} lines need`} timing again.`, { action: 'Undo', stay: true, go: () => { undo(); focusTable(); } });
 }
 
+// ---------------------------------------------------------------- fill speed
+
+// While tapping, it's the line being sung: the one tapped last.
+export const fillLine = () => (s.tapping && s.lines[s.sel - 1]?.t != null ? s.sel - 1 : s.sel);
+
+const setFill = (line: Line, fill: number) => {
+  if (fill === 1) delete line.fill;
+  else line.fill = fill;
+};
+
+export function changeFill(by: 1 | -1) {
+  const line = s.lines[fillLine()];
+  if (!line) return;
+  const now = line.fill || 1;
+  const next = by > 0 ? FILLS.find((x) => x > now) : FILLS.findLast((x) => x < now);
+  if (!next) return;
+  remember();
+  setFill(line, next);
+  changed();
+}
+
+export function fillAll() {
+  const fill = s.lines[fillLine()]?.fill || 1;
+  remember();
+  s.lines.forEach((l) => setFill(l, fill));
+  changed();
+  toast(`Every line now fills at ${fill}×.`, { action: 'Undo', go: () => { undo(); focusTable(); } });
+}
+
 // ---------------------------------------------------------------- tap to time
 
 export function setTapping(on: boolean) {
@@ -230,10 +269,14 @@ export function setTapping(on: boolean) {
 export function tap() {
   if (!s.lines[s.sel]) return;
   if (audio.paused) { play(); return; }
+  const [before, line] = [s.lines[s.sel - 1], s.lines[s.sel]];
+  const fill = line.t === null && !line.fill && before?.t != null && before.fill; // goes on at the same speed
   setTime(s.sel, Math.round(audio.currentTime * 10) / 10);
+  if (fill) line.fill = fill;
   if (s.sel < s.lines.length - 1) select(s.sel + 1);
   else {
     setTapping(false);
-    toast('That was the last line.');
+    if (PUBLIC && s.repo) toast('That was the last line. Play it back to check, then send it in.', { action: 'Send it in', stay: true, go: sendFix });
+    else toast('That was the last line.');
   }
 }

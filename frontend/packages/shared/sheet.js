@@ -14,6 +14,13 @@ export function isChordLine(line) {
   return words.some((w) => w !== '-') && words.every((w) => w === '-' || CHORD.test(w));
 }
 
+// How fast a line's highlight fills. 1 is the guess in singingTime.
+export const FILLS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3];
+const readFill = (s) => {
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? Math.min(FILLS.at(-1), Math.max(FILLS[0], Math.round(n * 100) / 100)) : 1;
+};
+
 // `lines` are the timed ones, in singing order. `all` is every line as written,
 // with t: null for a line marked [--:--], which hasn't been timed yet.
 // Text nothing reads (# comments) is kept as `notes`, so saving can't lose it.
@@ -42,10 +49,12 @@ export function parseSheet(text) {
       else notes.push(raw.trim());
       continue;
     }
-    const stamp = raw.match(/^\s*\[([0-9:.]+|--:--)\]\s*(.*)$/);
+    const stamp = raw.match(/^\s*\[([0-9:.]+|--:--)(?:\s+([0-9.]+)x)?\]\s*(.*)$/);
     if (stamp) {
       const t = parseTime(stamp[1]);
-      cur = { t: Number.isFinite(t) ? t : null, chords: '', lyric: '', section: stamp[2].trim() };
+      cur = { t: Number.isFinite(t) ? t : null, chords: '', lyric: '', section: stamp[3].trim() };
+      const fill = readFill(stamp[2]);
+      if (fill !== 1) cur.fill = fill;
       all.push(cur);
     } else if (cur) {
       // Leading spaces on a chord line place each chord over its syllable.
@@ -94,13 +103,16 @@ export function activeLine(lines, t) {
 
 // Sheets only say when a line starts, so guess how long it takes to sing:
 // about half a second per syllable, and never past the start of the next line.
+// A line's `fill` makes that faster or slower.
 export function singingTime(line, end) {
   const letters = line.lyric.replace(/\s+/g, '');
   const syllables = typeof Intl !== 'undefined' && Intl.Segmenter
     ? [...new Intl.Segmenter('si', { granularity: 'grapheme' }).segment(letters)].length
     : letters.length;
   const latin = /[a-z]/i.test(letters);
-  return Math.max(0.4, Math.min((end - line.t) * 0.95, 0.6 + syllables * (latin ? 0.2 : 0.45)));
+  const room = (end - line.t) * 0.95;
+  const guess = Math.min(room, 0.6 + syllables * (latin ? 0.2 : 0.45));
+  return Math.max(0.4, Math.min(room, guess / (line.fill || 1)));
 }
 
 // Who to name under a song's title: the original singer, the cover artist, or both.

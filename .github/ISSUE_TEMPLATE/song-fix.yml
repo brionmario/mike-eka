@@ -1,0 +1,22 @@
+name: Fix or time a song
+description: Send better words, chords or timing for a song. The studio on the site fills this in for you.
+title: "Fix: "
+labels: [song-fix]
+body:
+  # The public studio fills these in by id (frontend/packages/shared/requests.js), and
+  # .github/scripts/fix-song.mjs reads them back by label. Change all three together.
+  - type: input
+    id: song
+    attributes:
+      label: Song
+      description: The song's folder name. The studio fills this in.
+    validations:
+      required: true
+  - type: textarea
+    id: sheet
+    attributes:
+      label: Words and times
+      description: Leave this as it is, even if it's one long code. That's the same words, made shorter.
+      render: text
+    validations:
+      required: true

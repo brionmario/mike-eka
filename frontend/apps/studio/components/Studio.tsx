@@ -3,23 +3,25 @@
 import { useEffect, type MouseEvent } from 'react';
 import icon from '@mike-eka/shared/assets/icon.svg';
 import { bringBackTyped, chooseFile, importSubs, isSubs, keepTyped, openAdd, readDraft } from '@/lib/adding';
-import { focusCell, nudge, save, setTapping, shift, singable, step, tap, undo } from '@/lib/editor';
+import { changeFill, focusCell, nudge, save, sendFix, setTapping, shift, singable, step, tap, undo } from '@/lib/editor';
 import { poll, refresh, show } from '@/lib/library';
 import { seek, startPlayer, togglePlay } from '@/lib/player';
 import { sectionAt, sectionsOf } from '@/lib/sections.js';
-import { PUBLIC, REQUEST } from '@/lib/published';
+import { PUBLIC, REQUEST, hasDraft } from '@/lib/published';
 import { attempt, draw, drawNow, focusTable, s, showPanel, toast, useStore, type Panel } from '@/lib/state';
 import { AddSong } from './AddSong';
 import { Dialog, press } from './bits';
 import { Details } from './Details';
 import { Editor } from './Editor';
+import { SendFix } from './SendFix';
 import { Library, doing } from './Library';
 import { PasteWords } from './PasteWords';
 import { Timeline, zoomTo } from './Timeline';
 
 const KEYS = [
   ['Space', 'Play or pause'], ['T', 'Tap to time, on or off'], ['Enter', 'While tapping: this line starts now'],
-  ['⌫', 'While tapping: undo the last tap'], ['↑ ↓', 'Choose a line'], ['← →', 'Move the chosen line 0.1 s. Hold ⇧ for 1 s'],
+  ['⌫', 'While tapping: undo the last change'], ['↑ ↓', 'Choose a line'], ['← →', 'Move the chosen line 0.1 s. Hold ⇧ for 1 s'],
+  ['[ ]', 'Fill the highlight slower or faster. While tapping, that’s the line you just tapped'],
   ['⌥↑ ⌥↓', 'Move the whole section up or down'],
   ['Enter', 'Edit the chosen line’s words, then go to the next row'], ['Esc', 'Leave a box, or stop tapping'],
   ['Home', 'Back to the start'], ['+ − 0', 'Zoom in, zoom out, whole song'], ['N', PUBLIC ? 'Request a song' : 'Add a song'], ['/', 'Search songs'],
@@ -51,6 +53,7 @@ export function Studio() {
       </div>
       {!PUBLIC && <AddSong />}
       <PasteWords />
+      {PUBLIC && <SendFix />}
       <Dialog id="replace-box" aria-labelledby="replace-title" aria-describedby="replace-text" open={!!s.replacing} onClose={() => { s.replacing = null; draw(); }}>
         <form onSubmit={(e) => { e.preventDefault(); const { use } = s.replacing!; s.replacing = null; drawNow(); use(); }}>
           <h2 id="replace-title">Replace the words?</h2>
@@ -68,6 +71,7 @@ export function Studio() {
 }
 
 function Top() {
+  const on = !!s.open;
   const ok = !!s.open?.track && singable();
   const now = s.jobs.find((j) => j.state === 'running');
   const waiting = s.jobs.filter((j) => j.state === 'waiting').length;
@@ -85,6 +89,8 @@ function Top() {
       <button className="b" id="save" type="button" title={PUBLIC ? 'Save in this browser (⌘S)' : 'Save (⌘S)'} disabled={!s.dirty} onClick={() => save()}>{s.open && !s.dirty ? 'Saved' : 'Save'}</button>
       <button className="b" id="help" type="button" title="Shortcuts (?)" onClick={() => { s.help = true; draw(); }}>Shortcuts</button>
       {s.dashboard && <a className="b" {...toParty}>Back to party</a>}
+      {PUBLIC && s.repo && <button className="b main" id="send" type="button" title={on ? 'Send your words and times to be added to the site' : 'Choose a song first'}
+        disabled={!on || !s.lines.length || !(s.dirty || hasDraft(s.open!.id))} onClick={() => sendFix()}>Send it in</button>}
       {!PUBLIC && <button className="b main" id="sing" type="button" disabled={!ok || !s.dashboard}
         title={ok ? 'Save, and open this song on the party screen' : 'Time at least one line first'}
         onClick={() => leave(`${s.dashboard}/?song=${encodeURIComponent(s.open!.id)}`)}>Sing it</button>}
@@ -120,7 +126,7 @@ function onKey(e: KeyboardEvent) {
     n: () => { if (PUBLIC) location.href = REQUEST; else openAdd(); }, '/': () => { showPanel('library'); drawNow(); document.getElementById('search')!.focus(); }, '?': () => { s.help = true; draw(); },
   };
   const song: Record<string, () => void> = {
-    t: () => setTapping(!s.tapping), Home: () => seek(0),
+    t: () => setTapping(!s.tapping), Home: () => seek(0), '[': () => changeFill(-1), ']': () => changeFill(1),
     '+': () => zoomTo(s.zoom * 1.6), '=': () => zoomTo(s.zoom * 1.6), '-': () => zoomTo(s.zoom / 1.6), 0: () => zoomTo(1),
     ...(s.tapping && { Escape: () => setTapping(false) }),
     ...(!pressing && {

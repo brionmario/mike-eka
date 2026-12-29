@@ -41,6 +41,9 @@ above whatever syllable sits at its column.
 `[--:--]` marks a line that has words but no time yet. The studio writes these,
 and videos and the party screen leave them out.
 
+`[0:11 1.4x]` fills the highlight on the party screen 1.4 times as fast as usual,
+from `0.5x` to `3x`. Videos have no highlight, so they ignore it.
+
 Chords with no lyric under them become an instrumental card (intro, solo,
 break). Text after the `[m:ss]` is a section label. Lines starting with `#`
 are ignored. `songs/_template.txt` has the whole thing written out.

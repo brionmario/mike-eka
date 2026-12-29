@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { openAdd } from '@/lib/adding';
-import { converting, select, setTapping, setTime } from '@/lib/editor';
+import { changeFill, converting, fillLine, select, setTapping, setTime } from '@/lib/editor';
+import { FILLS } from '@mike-eka/shared/sheet.js';
 import { EDGE, PEAKS, audio, inner, loadTrack, seek, setRate, timeAt, togglePlay, xOf } from '@/lib/player';
 import { clamp, draw, drawNow, focusTable, s } from '@/lib/state';
 import { formatTime } from '@/lib/words.js';
@@ -75,7 +76,8 @@ export function Timeline() {
             <label key={value} title={title}><input type="radio" name="which" value={value} checked={s.which === value} disabled={value === 'original' && !s.open?.original} onChange={() => { s.which = value; loadTrack(); draw(); }} /><span>{text}</span></label>
           ))}
         </fieldset>
-        <label className="inline">Speed<select value={s.rate} onChange={(e) => setRate(Number(e.target.value))}><option value={0.5}>0.5×</option><option value={0.75}>0.75×</option><option value={1}>1×</option></select></label>
+        <label className="inline" title="How fast the track plays while you work">Play speed<select value={s.rate} onChange={(e) => setRate(Number(e.target.value))}><option value={0.5}>0.5×</option><option value={0.75}>0.75×</option><option value={1}>1×</option></select></label>
+        <FillSpeed />
         <span className="grow" />
         <button className="b icon-b" id="zoom-out" type="button" title="Zoom out (−)" aria-label="Zoom out" onClick={press(() => zoomTo(s.zoom / 1.6))}><Glyph box="0 0 16 16" path="M3 8H13" line /></button>
         <button className="b icon-b" id="zoom-in" type="button" title="Zoom in (+)" aria-label="Zoom in" onClick={press(() => zoomTo(s.zoom * 1.6))}><Glyph box="0 0 16 16" path="M3 8H13M8 3V13" line /></button>
@@ -98,6 +100,19 @@ export function Timeline() {
         </div>
       )}
     </section>
+  );
+}
+
+function FillSpeed() {
+  const i = fillLine();
+  const line = s.lines[i];
+  const fill = line?.fill || 1;
+  return (
+    <div className="fill" role="group" aria-label="Fill speed" title="How fast the highlight fills this line">
+      <button className="b icon-b" type="button" title="Fill slower ([)" aria-label="Fill slower" disabled={!line || fill <= FILLS[0]} onClick={press(() => changeFill(-1))}><Glyph box="0 0 16 16" path="M3 8H13" line /></button>
+      <span aria-live="polite"><b>{fill}×</b><small>{line ? `fill, line ${i + 1}` : 'fill'}</small></span>
+      <button className="b icon-b" type="button" title="Fill faster (])" aria-label="Fill faster" disabled={!line || fill >= FILLS.at(-1)!} onClick={press(() => changeFill(1))}><Glyph box="0 0 16 16" path="M3 8H13M8 3V13" line /></button>
+    </div>
   );
 }
 

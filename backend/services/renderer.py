@@ -137,7 +137,7 @@ def parse_sheet(path):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
 
-        stamp = re.match(r"^\s*\[([0-9:.]+|--:--)\]\s*(.*)$", line)
+        stamp = re.match(r"^\s*\[([0-9:.]+|--:--)(?:\s+[0-9.]+x)?\]\s*(.*)$", line)
         if stamp:
             if pending:
                 blocks.append(pending)

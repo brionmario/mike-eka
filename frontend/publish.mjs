@@ -8,6 +8,7 @@
 // GITHUB_REPOSITORY (owner/name) sets where requests go and the address it's
 // served from. BASE_PATH overrides the address: use BASE_PATH=/ for a custom domain.
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,7 +29,10 @@ export async function addSongs({ root, out, repo = '' }) {
   await mkdir(path.join(out, 'songs'), { recursive: true });
   for (const s of songs) {
     await cp(s.file, path.join(out, s.audio));
-    await cp(path.join(root, 'songs', s.id, 'words.txt'), path.join(out, 'songs', `${s.id}.txt`)); // for the studio
+    const words = path.join(root, 'songs', s.id, 'words.txt'); // for the studio
+    const to = path.join(out, 'songs', `${s.id}.txt`);
+    if (existsSync(words)) await cp(words, to);
+    else await writeFile(to, `title: ${s.title}\nartist: ${s.artist}\n---\n`);
   }
   await writeFile(path.join(out, 'songs.json'), JSON.stringify({ repo, songs: songs.map(({ file, ...s }) => s) }));
   await writeFile(path.join(out, '.nojekyll'), '');
@@ -53,6 +57,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const check = process.argv.includes('--check');
   const { songs, problems } = check ? await collectSongs(ROOT) : await publish();
   console.log(`${songs.length} ${songs.length === 1 ? 'song' : 'songs'} in the songbook.`);
+  for (const s of songs.filter((x) => x.needs)) console.log(`${s.id} is asking for help with its ${s.needs}.`);
   for (const p of problems) console.log(`Left out ${p.id}. It still needs:\n${p.missing.map((m) => `  - ${m}`).join('\n')}`);
   if (check && problems.length) process.exit(1);
 }

@@ -47,7 +47,8 @@ next line or break, or 10 seconds at most.
 | <kbd>Space</kbd> | play or pause |
 | <kbd>T</kbd> | tap to time, on or off |
 | <kbd>Enter</kbd> | while tapping, this line starts now; otherwise edit its words |
-| <kbd>⌫</kbd> | while tapping, undo the last tap |
+| <kbd>[</kbd> <kbd>]</kbd> | fill the highlight slower or faster; while tapping, on the line you just tapped, and the next lines keep that speed |
+| <kbd>⌫</kbd> | while tapping, undo the last change |
 | <kbd>↑</kbd> <kbd>↓</kbd> | choose a line |
 | <kbd>⌥</kbd><kbd>↑</kbd> / <kbd>⌥</kbd><kbd>↓</kbd> | move the whole section up or down |
 | <kbd>←</kbd> <kbd>→</kbd> | move it 0.1 s, or 1 s with <kbd>⇧</kbd> |

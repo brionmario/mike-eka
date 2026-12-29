@@ -1,7 +1,7 @@
 import { createStore } from '@mike-eka/shared/store.ts';
 import { PUBLIC, answer } from './published';
 
-export type Line = { t: number | null; chords: string; lyric: string; section: string; notes?: string[]; sure?: boolean; heard?: string };
+export type Line = { t: number | null; chords: string; lyric: string; section: string; fill?: number; notes?: string[]; sure?: boolean; heard?: string };
 export type Row = { id: string; title: string; artist: string; cover: string; track: boolean; words: number; timed: number };
 export type Job = {
   id: string; kind: 'convert' | 'video'; title: string; song?: string; state: 'waiting' | 'running' | 'done' | 'failed';
@@ -17,7 +17,7 @@ export type How = 'match' | 'replace' | 'add';
 export const newAdd = () => ({ from: 'file' as 'file' | 'link', link: '', title: '', artist: '', cover: '', keep: false, best: false, words: '', chords: '' });
 
 const store = createStore({
-  dashboard: '', songs: [] as Row[], jobs: [] as Job[], presets: {} as Record<string, string[]>, images: [] as string[],
+  dashboard: '', repo: '', songs: [] as Row[], jobs: [] as Job[], presets: {} as Record<string, string[]>, images: [] as string[],
   q: '', panel: 'library' as Panel, shown: false,
   // The open song
   open: null as Open | null, lines: [] as Line[], sel: 0, reveal: 0, title: '', artist: '', cover: '', background: 'dusk',
@@ -32,7 +32,9 @@ const store = createStore({
   // Paste words
   pasting: false, paste: { step: 1, text: '', lists: [] as List[], matched: null as Line[] | null, adding: false, how: null as How | null, said: '', mine: false, one: false },
   // Everything else
-  toast: null as Toast | null, replacing: null as { text: string; use: () => void } | null, help: false, newer: false, over: false,
+  toast: null as Toast | null, replacing: null as { text: string; use: () => void } | null, help: false,
+  fix: null as { url: string; paste: string } | null, // changes on their way to GitHub
+  newer: false, over: false,
   moved: '', chosen: '',
 });
 

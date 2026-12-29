@@ -10,7 +10,7 @@ import { checked, formatTime, keepMarks, newLine, outOfOrder, readBoth, readTime
 
 const ROOT = new URL('../../', import.meta.url);
 
-test('a song with untimed lines isn’t published yet', async () => {
+test('a song with untimed lines is published asking for help', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'mike-'));
   try {
     await mkdir(path.join(root, 'songs/a'), { recursive: true });
@@ -18,8 +18,14 @@ test('a song with untimed lines isn’t published yet', async () => {
     await writeFile(path.join(root, 'songs/a/track.mp3'), 'x');
     await writeFile(path.join(root, 'songs/a/words.txt'), '---\n\n---\n[0:01]\none\n[--:--]\ntwo\n');
     const { songs, problems } = await collectSongs(root);
-    assert.equal(songs.length, 0);
-    assert.match(problems[0].missing[0], /times for 1 more line /);
+    assert.deepEqual(problems, []);
+    assert.equal(songs[0].needs, 'timing');
+    assert.deepEqual(songs[0].sheet.map((l) => [l.t, l.lyric]), [[1, 'one'], [null, 'two']]);
+    await writeFile(path.join(root, 'songs/a/words.txt'), '---\n[0:01] Intro\nD  G\n');
+    assert.equal((await collectSongs(root)).songs[0].needs, 'words');
+    await writeFile(path.join(root, 'songs/a/words.txt'), '---\n[--:--] Intro\nD  G\n[0:02]\none\n');
+    const [done] = (await collectSongs(root)).songs;
+    assert.deepEqual(['needs' in done, 'sheet' in done], [false, false]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

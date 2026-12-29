@@ -56,7 +56,7 @@ function Sent() {
       {sent.paste.length > 0 && <p>{`The ${sent.paste.map((p) => p.key).join(' and ')} were too long to fill in for you. Copy and paste them on GitHub.`}</p>}
       {sent.paste.map((p) => <CopyBox key={p.key} what={p.key} text={p.text} />)}
       <p>Submit the page that opened. Here’s what happens to <b>{sent.song}</b> after that:</p>
-      <ol><li>A maintainer says yes or no.</li><li>The karaoke track gets made.</li><li>Someone checks the words and timing.</li><li>It shows up in the songbook.</li></ol>
+      <ol><li>A maintainer says yes or no.</li><li>The karaoke track gets made.</li><li>It shows up in the songbook.</li><li>If the words or their timing are missing, anyone can help add them.</li></ol>
       <button type="button" className="btn dark big" onClick={closeAsk}>Back to the songs</button>
       <a className="text" href={sent.url} target="_blank" rel="noopener">Didn’t open? Open GitHub</a>
       <button type="button" className="btn text" onClick={() => { s.ask.sent = null; draw(); }}>Request another</button>

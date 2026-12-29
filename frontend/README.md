@@ -42,14 +42,15 @@ npm run publish:site
 ```
 
 This builds both apps into plain files in `../_site/`, the party at `/` and the
-studio at `/studio/`. They hold only the songs in `../songs/` that are ready and
-have permission.
+studio at `/studio/`. They hold only the songs in `../songs/` that have a track
+and permission.
 
 Nothing runs behind the public studio (`apps/studio/lib/published.ts`), so there:
 
 - **Request a song** takes the place of **Add song**.
 - It opens the published songs. **Save** keeps changes in that browser, and
   **More** downloads the song sheet or goes back to the published words.
+- **Send it in** sends those changes to GitHub. See [Help with words and timing](#help-with-words-and-timing).
 - Videos, pictures and subtitle files are left out.
 
 The address comes from `GITHUB_REPOSITORY`, or from
@@ -93,17 +94,34 @@ creates the Audio inbox. Pages is free for public repositories.
 3. They add the `accepted` label to the issue.
 4. A pull request opens for the song, with any lyrics and chords from the request
    in its song sheet, and CI strips the vocals and adds the track.
-5. Someone adds the words and timing to `songs/<id>/words.txt`. With
-   the pull request's branch on your computer, the studio opens it like any other.
-6. They fill in `permission` in `songs/<id>/song.json`, and merge.
+5. They fill in `permission` in `songs/<id>/song.json`, and merge. It has to cover
+   the words too, because the site shows them.
+6. If the words or times are missing, visitors can help. To do it before merging,
+   open the pull request's branch on your computer and use the studio.
 
-The site publishes a song only when it has a track, timed words and a
-`permission` note. If the recording wasn't in the inbox in time, add it and put
+The site publishes a song only when it has a track and a `permission` note. If the recording wasn't in the inbox in time, add it and put
 the `convert` label on the pull request.
 
 If someone other than the original singer is singing, add `"cover": "Their name"`.
 
 `tags` can be any of `party`, `slow` and `duet`.
+
+## Help with words and timing
+
+A published song with missing words or times has a **Help needed** flag in the
+songbook. It can still be sung: until every line is timed, all its words show on one
+page to scroll, by hand or with **Auto-scroll**. Any song's words can be fixed the same way:
+
+1. A visitor opens the song and follows the link to the studio, where they fix the
+   words or tap the times.
+2. **Send it in** opens a filled-in GitHub issue for them to submit. Long songs are
+   packed into a code so they fit in the link. The form is
+   `.github/ISSUE_TEMPLATE/song-fix.yml`. Its ids and labels must match
+   `packages/shared/requests.js` and `.github/scripts/fix-song.mjs`.
+3. Submitting it opens a pull request with the new words, credited to them, so the
+   changes can be read line by line (`.github/workflows/fix.yml`). Only the lines of a
+   song that's already published can change this way.
+4. A maintainer merges it, and the site updates. The flag goes once every line is timed.
 
 ## Size
 

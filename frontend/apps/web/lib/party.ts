@@ -5,13 +5,15 @@ import { openRequests } from '@mike-eka/shared/requests.js';
 import { createStore } from '@mike-eka/shared/store.ts';
 import type { HeadColour } from '@/components/bits';
 
-export type Line = { t: number; chords: string; lyric: string; section: string; then?: { chords: string; lyric: string; section: string } };
-export type Song = { id: string; title: string; titleEn: string; artist: string; cover?: string; tags: string[]; youtube: string; lines: Line[]; audio: string };
+export type Line = { t: number; chords: string; lyric: string; section: string; fill?: number; then?: { chords: string; lyric: string; section: string } };
+export type Song = { id: string; title: string; titleEn: string; artist: string; cover?: string; tags: string[]; youtube: string; lines: Line[]; audio: string; needs?: 'words' | 'timing'; sheet?: SheetLine[] };
+export type SheetLine = { t: number | null; chords: string; lyric: string; section: string };
 export type Entry = { n: number; song: string; who: string[] };
 export type Request = { title: string; url: string; stage: number; status: string };
 export type Sent = { song: string; url: string; paste: { key: string; text: string }[] };
 
 export const WAIT = 15; // seconds to walk up and take the mic
+export const PACES = 10; // auto-scroll speeds
 const COLOURS: HeadColour[] = ['lagoon', 'grape', 'turmeric'];
 const SAVED = 'mike-eka-party';
 
@@ -21,6 +23,7 @@ const { state: s, draw, drawNow, useStore } = createStore({
   repo: '', songs: [] as Song[], loaded: false, loadError: false,
   singers: [] as string[], singersUntil: 0, singerName: '', lineup: false,
   queue: [] as Entry[], cur: null as Entry | null, prev: null as string[] | null, n: 1, turns: true, chords: true,
+  scrolling: false, pace: 4, // the words page moving by itself
   screen: 'party' as 'party' | 'next', panel: null as null | 'book' | 'line', view: 'songs' as 'songs' | 'ask',
   q: '', filter: 'all', open: null as string | null, picked: [] as string[], newName: '',
   left: WAIT, held: false, note: '', playing: false,
@@ -34,14 +37,16 @@ export let audio: HTMLAudioElement;
 
 export const song = (id: string) => s.songs.find((x) => x.id === id)!;
 export const colour = (who: string[]): HeadColour => (who[0] === EVERYONE ? 'coconut' : COLOURS[Math.max(0, s.singers.indexOf(who[0])) % COLOURS.length]);
+// Where the words of a song can be fixed or timed: the studio.
+export const fixUrl = (id: string) => `${(process.env.STUDIO_URL || '').replace(/\/$/, '')}/#${encodeURIComponent(id)}`;
 export const staging = () => s.screen === 'party' && !!s.cur;
 
 // ---------------------------------------------------------------- remembering
 
 export function save() {
-  const { singers, singersUntil, queue, cur, n, turns, chords } = s;
+  const { singers, singersUntil, queue, cur, n, turns, chords, pace } = s;
   try {
-    localStorage.setItem(SAVED, JSON.stringify({ singers, singersUntil, queue, cur, n, turns, chords }));
+    localStorage.setItem(SAVED, JSON.stringify({ singers, singersUntil, queue, cur, n, turns, chords, pace }));
   } catch { /* private window: the party just isn't remembered */ }
 }
 
@@ -53,7 +58,7 @@ function restore() {
   if (!old || !Array.isArray(old.queue) || !Array.isArray(old.singers)) return;
   // A song that was playing when the page closed goes back to the front.
   const queue = [old.cur, ...old.queue].filter((e) => e && Array.isArray(e.who) && song(e.song));
-  Object.assign(s, { singers: old.singers, queue, n: old.n || queue.length + 1, turns: old.turns !== false, chords: old.chords !== false });
+  Object.assign(s, { singers: old.singers, queue, n: old.n || queue.length + 1, turns: old.turns !== false, chords: old.chords !== false, pace: old.pace >= 1 && old.pace <= PACES ? Math.round(old.pace) : 4 });
   // Names saved before they had a time limit get a full one from now.
   s.singersUntil = old.singersUntil || singersExpireAt();
   forgetOldSingers();

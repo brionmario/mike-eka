@@ -12,6 +12,7 @@ background: dusk
 #     the words of that line
 #
 #  [m:ss]   when the line starts. [0:12], [0:12.5] and [12.5] all work.
+#           [0:12 1.4x] fills the highlight 1.4 times as fast on the party screen.
 #           Text after the bracket becomes a label shown top-right
 #           ("Verse 1", "Chorus", "Bridge", "Solo").
 #

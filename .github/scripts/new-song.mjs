@@ -12,11 +12,11 @@ const FIELDS = {
   'YouTube link': 'youtube', 'Song name': 'song', 'Original artist': 'singer', 'Cover artist': 'cover', Lyrics: 'lyrics', Chords: 'chords',
 };
 
-export function readForm(body) {
+export function readForm(body, fields = FIELDS) {
   const form = {};
   let key = '';
   for (const line of (body || '').replace(/\r\n?/g, '\n').split('\n')) {
-    const field = FIELDS[/^### (.+?)\s*$/.exec(line)?.[1]];
+    const field = fields[/^### (.+?)\s*$/.exec(line)?.[1]];
     if (field && !(field in form)) {
       key = field;
       form[key] = '';

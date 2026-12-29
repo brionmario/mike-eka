@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { collectSongs } from '@mike-eka/shared/songs.mjs';
 import { addSongs } from '../publish.mjs';
 import { SINGER_HOURS, names, singersExpireAt, takeTurns } from '@mike-eka/shared/lineup.js';
-import { issueLink, toRequest, youtubeId } from '@mike-eka/shared/requests.js';
+import { fixLink, issueLink, packSheet, toRequest, youtubeId } from '@mike-eka/shared/requests.js';
 import { matches } from '@mike-eka/shared/search.js';
 import { activeLine, chordsAt, credit, parseSheet, singingTime } from '@mike-eka/shared/sheet.js';
 
@@ -34,6 +35,17 @@ test('a line never takes longer to sing than the time it has', () => {
   const line = { t: 10, lyric: 'හැමෝම එකතු වෙලා කියමු' };
   assert.ok(singingTime(line, 12) <= 2);
   assert.ok(singingTime(line, 60) < 12);
+});
+
+test('a line can fill faster or slower, and its sheet remembers', () => {
+  const { all, lines } = parseSheet('---\n[0:10 1.4x] Verse\nD\nමල් පිපිලා\n[--:-- 0.5x]\ntwo\n[0:20 99x]\nthree\n[0:30]\nfour\n[0:40 ...x]\nfive\n');
+  assert.deepEqual(all.map((l) => [l.t, l.fill, l.section]), [[10, 1.4, 'Verse'], [null, 0.5, ''], [20, 3, ''], [30, undefined, ''], [40, undefined, '']]);
+  assert.equal(lines[0].fill, 1.4);
+  assert.ok(!('fill' in all[3]));
+  const line = { t: 10, lyric: 'හැමෝම එකතු වෙලා කියමු' };
+  for (const end of [12, 60]) assert.ok(singingTime({ ...line, fill: 2 }, end) < singingTime(line, end));
+  assert.ok(singingTime({ ...line, fill: 0.5 }, 60) > singingTime(line, 60));
+  assert.ok(singingTime({ ...line, fill: 0.5 }, 12) <= 2);
 });
 
 test('taking turns puts first songs before second songs', () => {
@@ -123,7 +135,38 @@ test('a request’s words and chords go in its song sheet', { skip: noGithub }, 
   assert.deepEqual(sheet.all.map((l) => [l.t, l.lyric, !!l.chords.trim()]), [[null, 'පළමු පේළිය', true], [null, 'දෙවන පේළිය', true]]);
 });
 
-test('publishes finished songs only', async () => {
+test('words and times sent from the studio go in the song’s sheet', { skip: noGithub }, async () => {
+  const { fixedSheet, readFix } = await import(new URL('scripts/fix-song.mjs', GITHUB));
+  const body = (song, sheet) => `### Song\n\n${song}\n\n### Words and times\n\n\`\`\`text\n${sheet}\n\`\`\`\n`;
+  const old = 'title: Mine\nartist: Me\n---\n\n[--:--]\n  D   Am\nමල් පිපිලා\n';
+  const sheet = 'title: Yours\naudio: x\n---\n[0:12.5 1.4x] Verse 1\n  D   Am\nමල් පිපිලා\n\n[--:--]\nline two\n';
+
+  // Short ones go as they are, longer ones packed, and the longest are pasted.
+  const send = async (text) => { const { url, paste } = await fixLink('me/songs', { id: 'my-song', title: 'Mine', sheet: text }); return { q: new URL(url).searchParams, paste, url }; };
+  const short = await send(sheet);
+  assert.deepEqual([short.q.get('template'), short.q.get('song'), short.q.get('sheet'), short.paste], ['song-fix.yml', 'my-song', sheet, '']);
+  const song = Array.from({ length: 60 }, (_, i) => `[0:${i}]\nමල් පිපිලා ${i} සුවඳ දැනේ\n`).join('\n');
+  const long = await send(song);
+  assert.ok(long.url.length <= 6000);
+  assert.deepEqual(readFix(body(long.q.get('song'), long.q.get('sheet'))), { id: 'my-song', sheet: song });
+  const noise = randomBytes(9000).toString('base64');
+  const longest = await send(noise);
+  assert.ok(!longest.q.has('sheet') && longest.paste === noise);
+
+  // Only the lines change, never the header.
+  const { text, words, timed } = fixedSheet(old, sheet);
+  assert.deepEqual(parseSheet(text).meta, { title: 'Mine', artist: 'Me' });
+  assert.deepEqual(parseSheet(text).all.map((l) => [l.t, l.chords, l.lyric, l.section, l.fill]), [[12.5, '  D   Am', 'මල් පිපිලා', 'Verse 1', 1.4], [null, '', 'line two', '', undefined]]);
+  assert.deepEqual([words, timed], [2, 1]);
+  assert.throws(() => fixedSheet(old, old), /same/);
+  assert.throws(() => fixedSheet(old, '[0:01]\n'), /no words/);
+  for (const id of ['../x', 'a/b', '.git', '', '$(id)']) assert.throws(() => readFix(body(id, sheet)), /which song/, id);
+  assert.throws(() => readFix(body('a', 'packed:!!!')), /damaged/);
+  const bomb = await packSheet('a'.repeat(1_000_000));
+  assert.throws(() => readFix(body('a', bomb)), /damaged/);
+});
+
+test('publishes only songs with a track and permission', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'mike-'));
   try {
     const put = async (f, text) => {
@@ -146,7 +189,7 @@ test('publishes finished songs only', async () => {
     const { songs, problems } = await collectSongs(root);
     assert.deepEqual(songs.map((s) => s.id), ['done']);
     assert.equal(problems[0].id, 'draft');
-    assert.equal(problems[0].missing.length, 2);
+    assert.equal(problems[0].missing.length, 1);
 
     const out = path.join(root, '_site');
     await addSongs({ root, out, repo: 'me/songs' });

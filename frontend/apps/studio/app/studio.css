@@ -142,6 +142,10 @@ button.grip:hover:not(:disabled) i,.step:hover:not(:disabled){background:var(--r
 .i-pause,.on .i-play{display:none}.on .i-pause{display:inline}
 .inline{display:flex;align-items:center;gap:6px;color:var(--muted)}
 .studio .inline select{width:auto;min-height:28px;padding:0 4px}
+.fill{display:flex;align-items:center;gap:4px}
+.fill span{min-width:66px;text-align:center;line-height:14px;font-variant-numeric:tabular-nums}
+.fill b,.fill small{display:block}
+.fill small{color:var(--muted);font-size:11px;white-space:nowrap}
 .timeline{position:relative;height:128px;overflow-x:auto;overflow-y:hidden;background:var(--ground)}
 .space{position:relative;height:112px;min-width:100%}
 #wave{position:sticky;left:0;display:block;height:112px;cursor:text;touch-action:none}
@@ -205,6 +209,8 @@ div.newer span{flex:1}
 .more summary::-webkit-details-marker{display:none}
 .more>div{position:absolute;z-index:3;top:34px;left:0;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--rule);border-radius:8px;background:var(--panel);box-shadow:0 4px 20px #0008}
 dialog::backdrop{background:#12041ACC}
+#send-box textarea{display:block;width:100%;margin:10px 0 8px;font:13px/20px ui-monospace,Menlo,"Noto Sans Sinhala",monospace}
+#send-box p{margin:10px 0}
 dialog form{display:flex;flex-direction:column;gap:12px}
 dialog .either{align-self:flex-start}
 :is(dialog,.fields) .tick{display:flex;align-items:center;gap:8px}

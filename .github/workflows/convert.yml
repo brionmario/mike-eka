@@ -69,7 +69,7 @@ jobs:
           git diff --cached --quiet || git commit -m "Add the track for #$NUMBER"
           git push origin "HEAD:$BRANCH"
           gh issue edit "$NUMBER" --add-label needs-words
-          gh pr comment "$BRANCH" --body "The track is ready. Next: the words and their times in \`songs/$ID/words.txt\`, and \`permission\` in \`songs/$ID/song.json\`."
+          gh pr comment "$BRANCH" --body "The track is ready. Next: \`permission\` in \`songs/$ID/song.json\`. The words and times in \`songs/$ID/words.txt\` can be added here, or by visitors once it's published."
       - name: Say what went wrong
         if: failure() && env.ID
         run: gh pr comment "$BRANCH" --body "Making the track didn't work. The Actions tab says why. Add the \`convert\` label to try again."

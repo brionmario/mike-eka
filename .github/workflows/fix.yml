@@ -1,0 +1,63 @@
+# Words or timing sent from the studio become a pull request straight away. Nothing
+# is published until a maintainer merges it.
+name: Open a fix
+on:
+  issues:
+    types: [opened, edited]
+permissions: {}
+concurrency:
+  group: fix-${{ github.event.issue.number }}
+jobs:
+  open:
+    if: github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'song-fix')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - id: fix
+        run: node .github/scripts/fix-song.mjs
+      - name: Open the pull request
+        env:
+          ID: ${{ steps.fix.outputs.id }}
+          WORDS: ${{ steps.fix.outputs.words }}
+          TIMED: ${{ steps.fix.outputs.timed }}
+          LOGIN: ${{ github.event.issue.user.login }}
+          USER_ID: ${{ github.event.issue.user.id }}
+        run: |
+          branch="fix/$ID-$NUMBER"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "$branch is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add "songs/$ID/words.txt"
+          git commit -m "Update the words of $ID from #$NUMBER" -m "Co-authored-by: $LOGIN <$USER_ID+$LOGIN@users.noreply.github.com>"
+          git push origin "$branch"
+          cat > "$RUNNER_TEMP/body.md" <<END
+          Closes #$NUMBER
+
+          Sent by @$LOGIN from the studio. $TIMED of $WORDS lines are timed.
+
+          - [ ] The words are right. The changes are under **Files changed**.
+          - [ ] The times fit the music. To hear it, open this branch on your computer and run \`npm start\` in \`frontend\`.
+          END
+          gh pr create --head "$branch" --title "Fix: $ID" --body-file "$RUNNER_TEMP/body.md"
+      - name: Say what went wrong
+        if: failure()
+        env:
+          PROBLEM: ${{ steps.fix.outputs.problem || 'Opening the pull request didn’t work. The Actions tab says why.' }}
+        run: gh issue comment "$NUMBER" --body "$PROBLEM"

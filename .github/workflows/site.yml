@@ -1,4 +1,4 @@
-# Publishes the party site. Only finished songs are in it.
+# Publishes the party site. Songs without permission or a track are left out.
 name: Site
 on:
   push:

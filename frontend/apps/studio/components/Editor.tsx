@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import pink from '@mike-eka/shared/assets/head-pink.svg';
 import { exportSubs, importSubs, openPaste } from '@/lib/adding';
-import { downloadSheet, after, chordsChecked, enterCell, fold, focusCell, insert, isFolded, removeLine, select, setTapping, setTime, shift, singable, tap, typeIn, wordsOf } from '@/lib/editor';
+import { fillAll, downloadSheet, after, chordsChecked, enterCell, fold, focusCell, insert, isFolded, removeLine, select, setTapping, setTime, shift, singable, tap, typeIn, wordsOf } from '@/lib/editor';
 import { firstPlace, sectionAt, sectionsOf } from '@/lib/sections.js';
 import { PUBLIC, dropDraft, hasDraft } from '@/lib/published';
 import { reopen } from '@/lib/library';
@@ -37,6 +37,7 @@ export function Editor() {
         <details className="more" ref={more}>
           <summary className="b">More</summary>
           <div onClick={() => { more.current!.open = false; }}>
+            <button className="b" type="button" title="Give every line the fill speed of this one" disabled={!line} onClick={fillAll}>Use this fill speed for every line</button>
             {PUBLIC ? (
               <>
                 <button className="b" type="button" title="Download the words and times as a text file" onClick={downloadSheet}>Download the song sheet</button>

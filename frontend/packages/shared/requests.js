@@ -35,6 +35,26 @@ export function issueLink(repo, { link, song, singer, cover, lyrics, chords }) {
   return { url: url(), paste };
 }
 
+// The words and times of a song, sent back from the public studio. The keys are the
+// field ids in .github/ISSUE_TEMPLATE/song-fix.yml. A sheet too long for a link goes
+// in it packed. If that's too long as well, `paste` is the sheet, to paste on GitHub.
+export async function fixLink(repo, { id, title, sheet }) {
+  const link = (text) => `https://github.com/${repo}/issues/new?${new URLSearchParams({
+    template: 'song-fix.yml', title: `Fix: ${title}`, song: id, ...(text && { sheet: text }),
+  })}`;
+  if (link(sheet).length <= LONGEST_LINK) return { url: link(sheet), paste: '' };
+  const packed = await packSheet(sheet).catch(() => null); // an old browser can't
+  if (packed && link(packed).length <= LONGEST_LINK) return { url: link(packed), paste: '' };
+  return { url: link(''), paste: sheet };
+}
+
+export const PACKED = 'packed:';
+export async function packSheet(text) {
+  const small = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const bytes = new Uint8Array(await new Response(small).arrayBuffer());
+  return PACKED + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
 const STAGES = ['Waiting for a maintainer', 'Making the track', 'Checking words and timing'];
 
 export function toRequest(issue) {

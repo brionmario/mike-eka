@@ -8,7 +8,9 @@ concurrency:
   group: accept-${{ github.event.issue.number }}-${{ github.event.label.name }}
 jobs:
   open:
-    if: github.event.label.name == 'accepted' && !github.event.issue.pull_request
+    if: >-
+      github.event.label.name == 'accepted' && !github.event.issue.pull_request
+      && !contains(github.event.issue.labels.*.name, 'song-fix')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,8 +50,9 @@ jobs:
           Closes #$NUMBER
 
           - [ ] The track is in \`songs/$ID/track.mp3\`. If it's missing, put \`$NUMBER.mp3\` in the Audio inbox and add the \`convert\` label here.
-          - [ ] Every line in \`songs/$ID/words.txt\` has its words and time.
-          - [ ] \`permission\` in \`songs/$ID/song.json\` says who allowed this song to be published.
+          - [ ] \`permission\` in \`songs/$ID/song.json\` says who allowed this song to be published, words included.
+
+          The words and times in \`songs/$ID/words.txt\` can wait. Without them the song is published asking for help.
           END
           gh pr create --head "song/$ID" --title "Song: $TITLE" --body-file "$RUNNER_TEMP/body.md"
       - name: Say what went wrong
