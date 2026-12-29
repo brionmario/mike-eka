@@ -64,6 +64,9 @@ a{color:inherit}
 .song.open small{color:inherit}
 .plus{flex:none;fill:none;stroke:var(--turmeric);stroke-width:4;stroke-linecap:round}
 .song.open .plus{stroke:currentColor;transform:rotate(45deg)}
+/* A ring around the whole row would cut into what's under it */
+.song.open .song-top:focus-visible{outline:0}
+.song.open .song-top:focus-visible .plus{outline:4px solid var(--plum);outline-offset:4px;border-radius:50%}
 .flag{display:inline-block;margin:4px 0 6px;padding:2px 12px;border-radius:999px;background:var(--pink);color:var(--plum);font-size:16px;line-height:24px;font-style:normal;font-weight:700}
 .help{font-size:17px;line-height:26px;font-weight:600}
 .who{padding:0 20px 20px;display:flex;flex-direction:column;gap:14px}
