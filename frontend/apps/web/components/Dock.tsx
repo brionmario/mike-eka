@@ -1,7 +1,7 @@
 'use client';
 
 import { names } from '@mike-eka/shared/lineup.js';
-import { audio, colour, draw, passTheMic, play, s, save, song, togglePanel, togglePlay } from '@/lib/party';
+import { audio, colour, draw, passTheMic, play, s, seek, save, song, togglePanel, togglePlay } from '@/lib/party';
 import { Head } from './bits';
 import { AutoScroll, toTop } from './Stage';
 
@@ -11,11 +11,14 @@ export function Dock({ who }: { who: string }) {
   return (
     <footer id="dock">
       {x.needs === 'timing' && !s.panel && <AutoScroll />}
-      <div className="progress" role="progressbar" aria-label="Song progress" aria-valuemin={0} aria-valuemax={100}><div id="bar" /></div>
+      <div className="progress">
+        <div id="bar" />
+        <input id="seek" type="range" aria-label="Place in the song" min="0" max="0" step="0.1" defaultValue="0" onChange={(e) => seek(Number(e.target.value))} />
+      </div>
       <div className="dock-row">
         <div className="singing">
           <Head c="pink" />
-          <div><div className="cur-who">{who}</div><div className="cur-song">{x.title}</div></div>
+          <div><div className="cur-who">{who}</div><div className="cur-song">{x.title}</div><div className="cur-time" id="time" /></div>
         </div>
         <div className="controls">
           <button className="btn quiet" type="button" onClick={() => { audio.currentTime = 0; toTop(); play(); }}>Restart</button>

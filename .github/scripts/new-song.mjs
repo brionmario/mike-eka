@@ -51,7 +51,7 @@ export function songFiles(number, form) {
   };
   const read = (text) => makeLines(sortText(text || '', title));
   const { lines } = readBoth(read(form.lyrics), read(form.chords));
-  const head = `title: ${title}\nartist: ${artist}\n${cover ? `cover: ${cover}\n` : ''}background: dusk\n---\n`;
+  const head = `title: ${title}\nartist: ${artist}\n${cover ? `cover: ${cover}\n` : ''}background: mike-eka.png\n---\n`;
   return {
     id,
     title,

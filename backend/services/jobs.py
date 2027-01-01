@@ -62,6 +62,12 @@ class Jobs:
             return any(j["kind"] == "convert" and j["song"] == song and j["state"] != "done"
                        for j in self.jobs.values())
 
+    def busy(self, kind, song):
+        """Is a job of this kind, or of any if it's None, waiting or running?"""
+        with self.cv:
+            return any(kind in (None, j["kind"]) and j["song"] == song and j["state"] in ("waiting", "running")
+                       for j in self.jobs.values())
+
     def _get(self, jid):
         if jid not in self.jobs:
             raise Problem("That job isn't here any more.", "missing")

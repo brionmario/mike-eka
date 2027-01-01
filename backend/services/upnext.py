@@ -8,7 +8,7 @@ from collections import namedtuple
 SOON = 5
 TITLE = 2
 
-Line = namedtuple("Line", "t section lyric chords then", defaults=(None, None))
+Line = namedtuple("Line", "t section lyric chords then fill", defaults=(None, None, 1))
 Cue = namedtuple("Cue", "lyric chords big")
 
 

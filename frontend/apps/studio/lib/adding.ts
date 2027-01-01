@@ -3,7 +3,9 @@ import { after, changed, remember, setTapping, startTiming, useLines } from './e
 import { goTo, poll, refresh, show } from './library';
 import { keepChords } from './match.js';
 import { api, attempt, draw, drawNow, focusTable, newAdd, s, showPanel, some, toast, type Job, type Line, type List } from './state';
-import { keepMarks, makeLines, readBoth, sheetBody, sortText, stats, titlesOn } from './words.js';
+import { timeTheRest } from './timing';
+import { updateWords } from './update.js';
+import { INTRO, keepMarks, makeLines, readBoth, sheetBody, sortText, stats, titlesOn } from './words.js';
 
 const guessTitle = (f: File) => f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
 
@@ -183,6 +185,41 @@ export function setKind(list: List, item: List['items'][number], kind: string) {
   sorted();
 }
 
+// Starts a section at a line, or with no name, stops it from starting one.
+export function setStart(list: List, item: List['items'][number], name: string) {
+  if (name) item.starts = name;
+  else delete item.starts;
+  list.touched = true;
+  sorted();
+}
+
+// Fills in the sections we guessed, or stops asking about them.
+export function answerGuess(list: List, sections: { i: number; name: string }[] = [], intro = false) {
+  for (const { i, name } of sections) list.items[i].starts = name;
+  if (intro) list.items.unshift({ ...INTRO });
+  Object.assign(list, { asked: true, touched: true });
+  sorted();
+  drawNow();
+  document.getElementById('sorted')?.focus(); // the button that was pressed is gone
+}
+
+// Puts a repeat back the way it was pasted.
+export function unwrite(list: List, item: List['items'][number]) {
+  const { n, text } = item.wrote!;
+  const { t, gap, starts } = item;
+  list.items.splice(list.items.indexOf(item), n, ...(text ? [{ kind: 'words', text, t, gap, starts }] : []));
+  list.touched = true;
+  sorted();
+  drawNow();
+  document.getElementById('sorted')?.focus(); // the button that was pressed is gone
+}
+
+export function dropIntro(list: List) {
+  list.items = list.items.filter((x) => x.kind !== 'intro');
+  list.touched = true;
+  sorted();
+}
+
 // What the lines come to, and what can be done with them.
 function sorted() {
   const p = s.paste;
@@ -200,9 +237,13 @@ function sorted() {
     const hasChords = (list: Line[]) => list.some((l) => l.lyric.trim() && l.chords.trim());
     p.mine = hasChords(s.lines);
     p.one = p.mine !== hasChords(lines) && lines.some((l) => l.lyric) && s.lines.some((l) => l.lyric.trim());
-    const had = p.matched;
+    const had = !!(p.matched || p.update);
     p.matched = (!p.one ? null : p.mine ? keepChords(s.lines, lines) : keepChords(lines, s.lines)) as Line[] | null;
-    if (!p.how || (p.how === 'match' && !p.matched) || (p.matched && !had)) p.how = p.matched ? 'match' : 'replace';
+    p.update = updateWords(s.lines, lines, s.duration || undefined);
+    if (!p.how || (p.how !== 'add' && p.how !== 'replace' && !p[p.how === 'match' ? 'matched' : 'update']) || (!had && (p.matched || p.update))) {
+      // Lines split in two, and chords for words that have none, are better matched.
+      p.how = p.update && (!p.matched || (p.mine && !p.update.gone)) ? 'update' : p.matched ? 'match' : 'replace';
+    }
   }
   draw();
 }
@@ -212,7 +253,7 @@ export function pasteNext() {
   if (p.step === 1) {
     p.lists = [{ items: sortText(p.text, s.title) }];
     if (!p.lists[0].items.length) { document.getElementById('paste-text')?.focus(); return; }
-    Object.assign(p, { how: null, matched: null });
+    Object.assign(p, { how: null, matched: null, update: null });
     pasteStep(2);
     return;
   }
@@ -230,6 +271,17 @@ function usePasted() {
   const way = stats(s.lines).words ? p.how : 'replace'; // empty placeholder lines make way
   const at = way === 'add' ? after() : 0;
   remember();
+  if (way === 'update') {
+    const { lines: all, added } = p.update!;
+    p.text = '';
+    setTapping(false);
+    useLines(all);
+    showPanel('editor');
+    drawNow();
+    focusTable();
+    timeTheRest(`The words are updated${added ? `, with ${some(added, 'new line', 'new lines')}` : ''}.`);
+    return;
+  }
   p.text = '';
   setTapping(false);
   useLines(way === 'match' ? keepMarks(p.matched!) as Line[] : way === 'add' ? s.lines.toSpliced(at, 0, ...lines) : lines, at);
@@ -238,13 +290,3 @@ function usePasted() {
   focusTable();
   startTiming(); // pasted words have no times, so that's what's next
 }
-
-// ---------------------------------------------------------------- pictures
-
-export const addPicture = attempt(async (f?: File) => {
-  if (!f) return;
-  const { name } = await api(`/api/background?name=${encodeURIComponent(f.name)}`, { body: f });
-  s.images.push(name);
-  s.background = name;
-  changed();
-});

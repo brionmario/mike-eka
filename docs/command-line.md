@@ -18,6 +18,7 @@ the studio too.
 ./backend/separate_vocals.sh --best song.mp3           # fine-tuned model
 ./backend/render.sh songs/my-song                      # full video
 ./backend/render.sh songs/my-song --preview 45         # first 45s only
+./backend/render.sh songs/my-song --look sunny
 ./backend/render.sh songs/my-song --background ember
 ```
 
@@ -27,7 +28,8 @@ the studio too.
 title: Song Name
 artist: Original singer
 cover: Cover artist (optional, if someone else sings it)
-background: dusk
+background: mike-eka.png
+look: sunny (optional)
 ---
 [0:11] Verse 1
 D              A       Bm
@@ -41,30 +43,43 @@ above whatever syllable sits at its column.
 `[--:--]` marks a line that has words but no time yet. The studio writes these,
 and videos and the party screen leave them out.
 
-`[0:11 1.4x]` fills the highlight on the party screen 1.4 times as fast as usual,
-from `0.5x` to `3x`. Videos have no highlight, so they ignore it.
+`[0:11 1.4x]` fills the highlight 1.4 times as fast as usual, from `0.5x` to `3x`.
 
 Chords with no lyric under them become an instrumental card (intro, solo,
 break). Text after the `[m:ss]` is a section label. Lines starting with `#`
 are ignored. `songs/_template.txt` has the whole thing written out.
 
+## Looks
+
+`look:` in the sheet, or `--look`, is how the video looks:
+
+- `stage`: like the party screen. What a song gets unless you change it.
+- `big-words`: the song goes up the left side, with the line to sing the biggest.
+- `sunny`: bright yellow, with Mike going along his cable as the song plays.
+
 ## Backgrounds
+
+Only the `stage` look has a background to choose.
+
+`mike-eka.png` is the party screen's own, and what a song gets unless you change it.
 
 Presets: `dusk` `midnight` `ember` `forest` `plum` `mono`.
 
 Any `.jpg` / `.png` / `.webp` in `backgrounds/` can be used by filename.
-`--scrim 0.0`–`1.0` controls how much an image is darkened (default `0.55`).
+`--scrim 0.0`–`1.0` controls how much an image is darkened (default
+`0.55`, or `0` for `mike-eka.png`).
 
 ## Renderer options
 
 | Flag | Effect |
 |---|---|
 | `--preview N` | render only the first N seconds |
+| `--look X` | `stage`, `big-words` or `sunny` |
 | `--background X` | preset name or image path |
 | `--scrim N` | darkening over an image background, 0–1 |
-| `--fps N` | frame rate (default 10) |
+| `--fps N` | frame rate (default 30) |
 | `--no-progress` | hide the progress bar |
-| `--lyric-font PATH` | override the lyric typeface |
-| `--chord-font PATH` | override the chord typeface |
+| `--lyric-font PATH` | font file for the words |
+| `--chord-font PATH` | font file for the chords |
 
 Run the scripts from the project root.

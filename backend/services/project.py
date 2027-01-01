@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 import time
 
@@ -79,6 +80,16 @@ def new_folder(folder, name):
             return path
         except FileExistsError:
             n += 1
+
+
+def to_trash(path):
+    """The Mac's Trash, so it can be put back. Never deletes it outright."""
+    try:
+        subprocess.run(["/usr/bin/trash", path], check=True, capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if os.path.lexists(path):
+        raise Problem("That couldn't be moved to the Trash, so nothing was deleted.")
 
 
 def write_file(path, text):

@@ -35,8 +35,9 @@ const freePort = () => new Promise((resolve) => { const x = createServer().liste
 async function run(t, app, env) {
   const port = await freePort();
   const next = path.join(HERE, 'node_modules/next/dist/bin/next');
-  const child = spawn(process.execPath, [next, 'dev', '-H', '127.0.0.1', '-p', String(port)], { cwd: path.join(HERE, 'apps', app), env: { ...process.env, ...env, NEXT_TELEMETRY_DISABLED: '1' }, stdio: 'ignore' });
-  t.after(() => new Promise((resolve) => { child.on('exit', resolve); child.kill(); }));
+  const child = spawn(process.execPath, [next, 'dev', '-H', '127.0.0.1', '-p', String(port)], { cwd: path.join(HERE, 'apps', app), env: { ...process.env, ...env, MIKE_EKA_TEST: '1', NEXT_TELEMETRY_DISABLED: '1' }, stdio: 'ignore' });
+  const gone = new Promise((resolve) => { child.on('exit', resolve); });
+  t.after(() => { child.kill(); return gone; });
   const at = `http://localhost:${port}`;
   for (let i = 0; i < 100; i++) {
     if (await ask(at).then((r) => r.status < 500, () => false)) return at;

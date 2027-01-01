@@ -4,19 +4,13 @@ import { useLayoutEffect } from 'react';
 import { activeLine, credit, singingTime, timedLines } from '@mike-eka/shared/sheet.js';
 import { layOutLyric, showNext } from '@mike-eka/shared/stage.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
-import { addPicture } from '@/lib/adding';
-import { changed, singable } from '@/lib/editor';
-import { makeVideo } from '@/lib/library';
+import { changed } from '@/lib/editor';
 import { audio } from '@/lib/player';
 import { PUBLIC } from '@/lib/published';
 import { draw, s, type Line } from '@/lib/state';
-import { JobRow } from './Library';
 
 export function Details() {
   const on = !!s.open;
-  const ok = !!s.open?.track && singable();
-  const backs = [...Object.keys(s.presets), ...s.images];
-  if (on && !backs.includes(s.background)) backs.push(s.background);
   const field = (key: 'title' | 'artist' | 'cover') => ({ id: key, maxLength: 120, autoComplete: 'off', value: s[key], onChange: (e: { target: { value: string } }) => { s[key] = e.target.value; changed(); } });
 
   return (
@@ -28,27 +22,7 @@ export function Details() {
           <label>Original singer<input {...field('artist')} /></label>
           <label title="If someone else sings this recording">Cover artist<input {...field('cover')} placeholder="If it’s a cover" /></label>
         </div>
-        {!PUBLIC && <fieldset>
-          <legend>Video</legend>
-          <div className="backs" role="radiogroup" aria-label="Video background">
-            {backs.map((name) => {
-              const label = name.replace(/\.\w+$/, '');
-              return (
-                <label key={name} title={label}>
-                  <input type="radio" name="back" aria-label={label} checked={name === s.background} onChange={() => { s.background = name; changed(); }} />
-                  <span style={{ backgroundImage: s.presets[name] ? `linear-gradient(${s.presets[name].join(',')})` : `url("/api/background?name=${encodeURIComponent(name)}")` }} />
-                </label>
-              );
-            })}
-          </div>
-          <div className="buttons">
-            <label className="b file">Add a picture<input type="file" className="sr" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; addPicture(f); }} /></label>
-            <button className="b" type="button" disabled={!ok} onClick={() => makeVideo(true)}>First 15 seconds</button>
-            <button className="b" type="button" disabled={!ok} onClick={() => makeVideo(false)}>Export video</button>
-            <label className="tick" title="Shows the next line just before the singing starts, after an intro or a break"><input type="checkbox" checked={s.upNext} onChange={(e) => { s.upNext = e.target.checked; draw(); }} />Show up next</label>
-          </div>
-          <div id="video-jobs">{s.jobs.filter((j) => j.kind === 'video' && j.song === s.open?.id).map((j) => <JobRow key={j.id} j={j} />)}</div>
-        </fieldset>}
+        {!PUBLIC && <button className="b danger" id="delete" type="button" onClick={() => { s.deleting = true; draw(); }}>Delete song</button>}
       </div>
     </aside>
   );

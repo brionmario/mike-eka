@@ -86,9 +86,11 @@ class Handler(BaseHTTPRequestHandler):
         super().end_headers()
 
     def send_json(self, obj, status=200):
-        body = json.dumps(obj).encode()
+        self.send_bytes("application/json", json.dumps(obj).encode(), status)
+
+    def send_bytes(self, kind, body, status=200):
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)

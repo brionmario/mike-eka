@@ -2,8 +2,8 @@
 import { fixLink } from '@mike-eka/shared/requests.js';
 import { FILLS, parseSheet } from '@mike-eka/shared/sheet.js';
 import { audio, loadTrack, play, seek } from './player';
-import { firstPlace, moveSection, sectionAt, sectionsOf } from './sections.js';
-import { api, attempt, clamp, draw, drawNow, dropUndo, focusTable, s, showPanel, toast, type Line } from './state';
+import { SUNG, addSection, firstPlace, moveLine, moveSection, sectionAt, sectionsOf } from './sections.js';
+import { api, attempt, clamp, draw, drawNow, dropUndo, focusTable, lookOf, s, showPanel, toast, type Line } from './state';
 import { PUBLIC } from './published';
 import { checked, formatTime, newLine, sheetBody, stats, writeSheet } from './words.js';
 
@@ -18,7 +18,7 @@ export async function openSong(id: string) {
   Object.assign(s, {
     open: data, lines: all, past: [], folded: false, dirty: false, peaks: null, zoom: 1, which: 'karaoke',
     sel: Math.max(0, all.findIndex((l) => l.t === null)),
-    title: meta.title || id, artist: meta.artist || '', cover: meta.cover || '', background: meta.background || 'dusk',
+    title: meta.title || id, artist: meta.artist || '', cover: meta.cover || '', background: meta.background || 'mike-eka.png', look: lookOf(meta.look),
   });
   dropUndo();
   loadTrack();
@@ -29,7 +29,7 @@ export async function trackReady() {
   const { id } = s.open!;
   const data = await api(`/api/song?id=${encodeURIComponent(id)}`);
   if (s.open?.id !== id) return;
-  Object.assign(s.open, { track: data.track, original: data.original });
+  Object.assign(s.open, { track: data.track, original: data.original, voice: data.voice });
   loadTrack();
   draw();
   const { words, timed } = stats(s.lines);
@@ -40,7 +40,7 @@ export function startTiming() {
   if (!s.open?.track || !s.lines.some((l) => l.t === null)) return;
   s.sel = s.lines.findIndex((l) => l.t === null);
   audio.pause();
-  if (s.lines.every((l) => l.t === null)) seek(0);
+  if (s.lines.every((l) => !l.t)) seek(0); // an intro at 0:00 is as good as none
   setTapping(true);
   toast('Now the timing. Press Space to play, then Enter as each line starts.');
 }
@@ -73,7 +73,7 @@ export function undo() {
   if (document.activeElement === document.body) focusTable();
 }
 
-const sheetText = () => writeSheet(s.open!.text, { title: s.title.trim() || s.open!.id, artist: s.artist, cover: s.cover, background: s.background }, s.lines);
+const sheetText = () => writeSheet(s.open!.text, { title: s.title.trim() || s.open!.id, artist: s.artist, cover: s.cover, background: s.background, look: s.look === 'stage' ? '' : s.look }, s.lines);
 
 export function downloadSheet() {
   const a = document.createElement('a');
@@ -194,6 +194,21 @@ export function fold(on: boolean) {
   draw();
 }
 
+// Starts a section at the chosen line, or on a line of its own.
+export function startSection(name: string) {
+  if (s.tapping) { toast('Press Done first, then add sections.'); return; }
+  const made = addSection(s.lines, s.sel, name);
+  if (!made) { focusTable(); return; }
+  remember();
+  useLines(made.lines, made.at);
+  s.moved = `${name} starts at line ${made.at + 1}.`;
+  if (made.added) focusCell(made.at, SUNG.includes(name) ? 'lyric' : 'chords');
+  else {
+    drawNow();
+    focusTable();
+  }
+}
+
 // Puts section `k` at place `to`, as one step to undo.
 export function shift(k: number, to: number) {
   if (s.tapping) { toast('Press Done first, then move sections.'); return; }
@@ -221,6 +236,43 @@ export function shift(k: number, to: number) {
   else focusTable();
   document.querySelectorAll('#rows .head')[to]?.scrollIntoView({ block: 'nearest' });
   if (made.lost) toast(`${name} moved. ${made.lost === 1 ? 'Its line needs' : `Its ${made.lost} lines need`} timing again.`, { action: 'Undo', stay: true, go: () => { undo(); focusTable(); } });
+}
+
+// Puts line `i` in section `k`, after `to` of its other lines, as one step to undo.
+export function shiftLine(i: number, k: number, to: number) {
+  if (s.tapping) { toast('Press Done first, then move lines.'); return; }
+  const made = moveLine(s.lines, i, k, to);
+  if (!made) return;
+  const at = document.activeElement as HTMLElement | null;
+  const col = at?.closest('#rows') && at.dataset.col;
+  remember();
+  useLines(made.lines, made.at);
+  const sections = sectionsOf(s.lines) as { name: string }[];
+  const { name } = sections[sectionAt(sections, made.at)];
+  s.moved = `Line ${i + 1} is now line ${made.at + 1}${name ? `, in ${name}` : ''}.`;
+  drawNow();
+  if (col) document.querySelector<HTMLElement>(`#rows [data-k="${col}-${made.at}"]`)?.focus({ preventScroll: true });
+  else focusTable();
+  if (made.lost) toast('That line needs timing again in its new place.', { action: 'Undo', stay: true, go: () => { undo(); focusTable(); } });
+}
+
+// The chosen line, one place up or down, into the next section if need be.
+export function stepLine(by: 1 | -1) {
+  const sections = sectionsOf(s.lines) as { name: string; from: number; to: number }[];
+  const k = sectionAt(sections, s.sel);
+  if (k < 0) return;
+  const { name, from, to } = sections[k];
+  const at = s.sel - from + by;
+  if (at >= 0 && at < to - from) { shiftLine(s.sel, k, at); return; }
+  const next = sections[k + by];
+  if (!next) {
+    s.moved = `This line is already ${by < 0 ? 'first' : 'last'}.`;
+    draw();
+    return;
+  }
+  // A section of one line is its own place, so it goes past a line as well.
+  const past = name && to - from === 1 ? 1 : 0;
+  shiftLine(s.sel, k + by, by < 0 ? next.to - next.from - past : past);
 }
 
 // ---------------------------------------------------------------- fill speed

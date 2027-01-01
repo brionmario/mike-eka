@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import tempfile
@@ -133,14 +134,14 @@ class Covers(Case):
         nasty = self.sheets.create("b", "නුවන්\ncover: no", cover="සඳ Band\r\naudio: evil\n---\n", words="[--:--]\nla\n")
         text = self.sheets.read(nasty)[0]
         self.assertEqual(text.splitlines()[:5], [
-            "title: b", "artist: නුවන් cover: no", "cover: සඳ Band audio: evil ---", "background: dusk", "---"])
+            "title: b", "artist: නුවන් cover: no", "cover: සඳ Band audio: evil ---", "background: mike-eka.png", "---"])
         self.assertEqual([x["cover"] for x in self.sheets.all()], ["", "සඳ Band audio: evil ---"])
         long = self.sheets.create("c", "", cover="x" * 500)
         self.assertIn(f"cover: {'x' * 120}\n", self.sheets.read(long)[0])
 
     def test_the_video_names_both(self):
         from backend.services.renderer import credit
-        self.assertEqual(credit({"artist": "A", "cover": "B"}), "A, cover by B")
+        self.assertEqual(credit({"artist": "A", "cover": "B"}), "A · cover by B")
         self.assertEqual([credit({"artist": "A"}), credit({"cover": "B"}), credit({})], ["A", "cover by B", ""])
 
 
@@ -357,17 +358,96 @@ class Videos(Case):
 
     def test_a_long_line_is_made_to_fit(self):
         from backend.services import renderer as r
-        draw = r.ImageDraw.Draw(r.Image.new("RGB", (r.W, r.H)))
-        font = r.load_font(r.DEFAULT_LYRIC_FONT, r.SZ_LYRIC, "lyrics")
-        self.assertIs(r.fit(draw, "short", font), font)
-        long = "සිංදුවක් කියන්න " * 9
-        self.assertLessEqual(r.text_w(draw, long, r.fit(draw, long, font)), r.W - 100)
+        fonts = r.Fonts()
+        self.assertEqual(r.Lyric(fonts, "short", "").font.size, r.SZ_LYRIC)
+        smaller = r.Lyric(fonts, "සිංදුවක් කියන්න " * 3, "")
+        self.assertEqual(len(smaller.rows), 1)
+        self.assertLess(smaller.font.size, r.SZ_LYRIC)
+        long = r.Lyric(fonts, "සිංදුවක් කියන්න " * 9, "D    A" + " " * 100 + "G")
+        self.assertGreater(len(long.rows), 1)
+        self.assertEqual(" ".join(row[1] for row in long.rows), ("සිංදුවක් කියන්න " * 9).strip())
+        self.assertLessEqual(max(row[3] for row in long.rows), r.ROOM)
+        self.assertGreater(long.chords[2][2], long.chords[0][2], "a chord goes on its syllable's row")
+
+    def test_the_highlight_fills_as_on_the_screens(self):
+        from backend.services.renderer import singing_time
+        with open(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "test", "fills.json"), encoding="utf-8") as fh:
+            for lyric, start, end, fill, seconds in json.load(fh):
+                self.assertAlmostEqual(singing_time(lyric, start, end, fill), seconds, 6, lyric)
+
+    def test_the_fill_speed_is_read(self):
+        from backend.services.renderer import parse_sheet
+        self.put(self.p.songs, "a.txt", "---\n[0:05 1.4x] Verse\none\n[0:09]\ntwo\n[0:12 9x]\nthree\n")
+        _, blocks = parse_sheet(os.path.join(self.p.songs, "a.txt"))
+        self.assertEqual([(b.fill, b.mark) for b in blocks], [(1.4, "Verse"), (1, None), (3, None)])
+
+    def test_a_line_turns_pink_from_the_left_as_it_is_sung(self):
+        from backend.services import renderer as r
+        blocks = [r.Block(1, "D", "ගමන යනවා", None), r.Block(9, None, "x", None)]
+        movie = r.Movie(blocks, {}, r.Image.new("RGB", (r.W, r.H)), r.Fonts(), 12, progress=False)
+        long = r.singing_time("ගමන යනවා", 1, 9)
+
+        def pink(t):
+            img = movie.frame(t)
+            return [img.crop(half).getcolors(r.W * r.H) and dict((c, n) for n, c in img.crop(half).getcolors(r.W * r.H)).get(r.PINK, 0)
+                    for half in ((0, 0, r.W // 2, r.H), (r.W // 2, 0, r.W, r.H))]
+        self.assertEqual(pink(1), [0, 0])
+        left, right = pink(1 + long / 2)
+        self.assertGreater(left, 0)
+        self.assertEqual(right, 0)
+        self.assertGreater(min(pink(1 + long)), 0)
+
+    def test_a_chord_lands_where_a_browser_puts_it(self):
+        from backend.services import renderer as r
+        font = r.Fonts().lyric.sized(100)
+        # Measured in Chrome, on the party screen's fonts: up to each column, and from it.
+        for text, upto, start in (
+            ("සිංදුවක්", [0, 107.1, 107.1, 107.1, 156.5, 156.5, 218.9, 299.4, 299.4], [0, 0, 0, 107.1, 107.1, 156.5, 218.9, 218.9]),
+            ("ශ්\u200dරී ල", [0, 40.8, 40.8, 40.8, 81.5, 81.5, 101.5], [0, 0, 0, 40.8, 40.8, 81.5, 101.5]),
+        ):
+            for after, spots in ((True, upto), (False, start)):
+                for column, x in enumerate(spots):
+                    self.assertAlmostEqual(font.reach(text, column, after), x, delta=0.3, msg=(text, column, after))
 
     def test_held_chords_are_chords(self):
         from backend.services.renderer import is_chord_line
         self.assertTrue(is_chord_line("Bb - Dm -"))
         self.assertFalse(is_chord_line("- -"))
         self.assertFalse(is_chord_line("Bb - then words"))
+
+    def test_every_look_draws_every_moment(self):
+        from backend.services import renderer as r
+        long = "සිංදුවක් කියන්න " * 9
+        blocks = [r.Block(0, "D A", None, "Intro"), r.Block(12, "D     A", "ගමන යනවා", "Verse"),
+                  r.Block(18, "D     A" + " " * 90 + "G", long, None), r.Block(30, None, None, "Break"), r.Block(40, None, long, "Chorus")]
+        for look in r.LOOKS:
+            movie = r.make_movie(blocks, {"title": "මයික් එක", "artist": "A", "cover": "B", "look": look}, r.Fonts(), 120, "")
+            self.assertIs(type(movie), r.LOOKS[look])
+            self.assertEqual([scene[2][1] for scene in movie.scenes], ["title", "line", "waiting", "line", "line", "line", "waiting", "line", "title"])
+            # Mid-change, counting in, singing, and the end
+            seen = {movie.frame(t).tobytes() for t in (1, 11.8, 9.5, 12.1, 14, 24, 39.5, 45, 119.9)}
+            self.assertEqual(len(seen), 9, look)
+            self.assertLess(movie.card.top, r.H)
+
+    def test_a_long_line_leaves_room_for_the_rest(self):
+        from backend.services import renderer as r
+        for look in r.LOOKS.values():
+            movie = r.make_movie([r.Block(0, "D" + " " * 90 + "G", "සිංදුවක් කියන්න " * 14, None)], {"look": {v: k for k, v in r.LOOKS.items()}[look]}, r.Fonts(), 20, "")
+            movie.frame(5)
+            self.assertGreaterEqual(movie.card.top, 0)
+            self.assertLess(movie.card.top + movie.card.height, r.H)
+
+    def test_the_sheet_says_how_it_looks(self):
+        from backend.services import renderer as r
+        blocks = [r.Block(1, None, "hi", None)]
+        for sheet, asked, look in (("", None, r.Movie), ("sunny", None, r.Sunny), ("sunny", "big-words", r.BigWords), ("nope", None, r.Movie)):
+            self.assertIs(type(r.make_movie(blocks, {"look": sheet}, r.Fonts(), 9, "", asked)), look)
+
+    def test_a_picture_of_each_look(self):
+        self.song("a", "title: a\n---\n[0:01]\nhi\n")
+        pictures = {videos.frame(self.p, self.sheets, "a", look) for look in ("stage", "big-words", "sunny")}
+        self.assertEqual(len(pictures), 3)
+        self.assertTrue(all(p.startswith(b"\xff\xd8") for p in pictures))
 
     def test_up_next_can_be_left_out(self):
         self.song("a", "---\n[0:01]\nhi\n", track="x")
@@ -379,14 +459,14 @@ class Videos(Case):
 
     def test_a_waiting_line_is_where_it_will_be_sung(self):
         from backend.services import renderer as r
-        from backend.services.upnext import Line, up_next
-        fonts = [r.load_font(p, z, "x") for p, z in ((r.DEFAULT_LYRIC_FONT, 86), (r.DEFAULT_CHORD_FONT, 46), (r.DEFAULT_LYRIC_FONT, 46), (r.DEFAULT_CHORD_FONT, 30), (r.DEFAULT_CHORD_FONT, 34), (r.DEFAULT_CHORD_FONT, 110))]
-        bg = r.Image.new("RGB", (r.W, r.H))
         for words in ("ගමන යනවා", "සිංදුවක් කියන්න " * 9):
-            sung = r.Block(10, "D     A", words.strip(), None)
-            cue = up_next([Line(0, "Intro", None), Line(10, None, words, "D     A")], 6)
-            ink = [r.render_block(bg, b, None, {}, fonts, c).crop((0, 440, r.W, 640)).convert("L").point(lambda v: 255 * (v > 90)).getbbox()
-                   for b, c in ((r.Block(0, None, None, None), cue), (sung, None))]
+            blocks = [r.Block(0, None, None, "Intro"), r.Block(10, "D     A", words.strip(), None)]
+            movie = r.Movie(blocks, {}, r.Image.new("RGB", (r.W, r.H)), r.Fonts(), 20, progress=False)
+            waiting, sung = movie.frame(6), movie.frame(10)
+            # Below the label and between the chords, which aren't there while it waits.
+            rows = movie.card.lyric
+            box = (0, int(movie.card.top + rows.above + rows.row * 0.3), r.W, int(movie.card.top + rows.above + rows.row))
+            ink = [img.crop(box).convert("L").point(lambda v: 255 * (v > 90)).getbbox() for img in (waiting, sung)]
             self.assertIsNotNone(ink[0])
             self.assertEqual(ink[0], ink[1])
 

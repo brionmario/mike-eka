@@ -8,7 +8,7 @@ const published = process.env.MIKE_EKA_PUBLISH === '1';
 const code = ['tsx', 'ts'];
 
 const config: NextConfig = {
-  ...(published ? { output: 'export', distDir: 'out', basePath: process.env.SITE_BASE || '' } : { distDir: '.local' }), // publishing builds in .next, and mustn't touch one that's running
+  ...(published ? { output: 'export', distDir: 'out', basePath: process.env.SITE_BASE || '' } : { distDir: process.env.MIKE_EKA_TEST ? '.local/test' : '.local' }), // the tests run beside the real one, and publishing builds in .next, and mustn't touch one that's running
   pageExtensions: published ? code : ['local.ts', ...code],
   env: { STUDIO_URL: published ? `${process.env.SITE_BASE || ''}/studio/` : process.env.STUDIO_URL || 'http://localhost:4174' },
   transpilePackages: ['@mike-eka/shared'],

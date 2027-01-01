@@ -168,14 +168,22 @@ export function drawLyrics() {
   }
 }
 
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
 function drawProgress() {
   const t = audio.currentTime;
   const length = audio.duration || 0;
   const bar = document.getElementById('bar');
   if (!bar) return;
-  const pct = length ? (t / length) * 100 : 0;
-  bar.style.width = `${pct.toFixed(2)}%`;
-  bar.parentElement!.setAttribute('aria-valuenow', String(Math.round(pct)));
+  bar.style.setProperty('--at', String(length ? t / length : 0));
+  const slider = $('seek') as HTMLInputElement;
+  slider.disabled = !length;
+  slider.max = String(length);
+  slider.value = String(t);
+  const said = `${clock(t)} / ${clock(length)}`;
+  if ($('time').textContent === said) return;
+  $('time').textContent = said;
+  slider.setAttribute('aria-valuetext', `${clock(t)} of ${clock(length)}`);
 }
 
 const make = (tag: string, cls: string, ...kids: (Node | string)[]) => {

@@ -1,8 +1,9 @@
 title: Song Name
 artist: Artist Name
-background: dusk
-# background: a preset (dusk midnight ember forest plum mono)
+background: mike-eka.png
+# background: mike-eka.png is the party screen's. Or a preset (dusk midnight ember forest plum mono)
 #             or an image filename sitting in ../backgrounds/
+# look: how a video looks: stage (the default), big-words or sunny
 ---
 
 # ONE BLOCK PER LINE OF THE SONG
@@ -12,8 +13,8 @@ background: dusk
 #     the words of that line
 #
 #  [m:ss]   when the line starts. [0:12], [0:12.5] and [12.5] all work.
-#           [0:12 1.4x] fills the highlight 1.4 times as fast on the party screen.
-#           Text after the bracket becomes a label shown top-right
+#           [0:12 1.4x] fills the highlight 1.4 times as fast.
+#           Text after the bracket becomes a label shown top-left
 #           ("Verse 1", "Chorus", "Bridge", "Solo").
 #
 #  chords   optional, and must sit ABOVE the lyric. LEADING SPACES MATTER:

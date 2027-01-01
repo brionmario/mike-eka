@@ -6,6 +6,7 @@ import threading
 import time
 import unittest
 import urllib.parse
+from unittest import mock
 
 from backend.api.routes import Studio
 from backend.server import Server
@@ -73,7 +74,8 @@ class Api(unittest.TestCase):
         self.assertIn("default-src 'self'", self.ask("/api/ping")[0].getheader("Content-Security-Policy"))
         for path in ("/", "/studio/", "/server.py", "/songs/a/words.txt", "/../README.md",
                      "/api/video?name=../songs/a/words.txt", "/api/song?id=../README", "/api/song?id=..", "/api/song?id=a/..", "/api/track?id=../a", "/api/song?id=_template",
-                     "/api/background?name=../x.png"):
+                     "/api/background?name=../x.png",
+                     "/api/frame?id=a&background=../x.png", "/api/frame?id=a&background=words.txt", "/api/frame?id=a&look=nope", "/api/frame?id=nope"):
             self.assertIn(self.ask(path)[0].status, (400, 404), path)
 
     def test_a_missing_track_says_so(self):
@@ -164,6 +166,72 @@ class Api(unittest.TestCase):
                                   ("bytes=99-", 416, b""), (None, 200, b"0123456789")):
             r, body = self.ask("/api/track?id=a", Range=ask)
             self.assertEqual((r.status, body), (status, data), ask)
+
+    def test_deleting_a_song(self):
+        gone = []
+
+        def trash(cmd, **_):
+            gone.append(cmd[-1])
+            os.rename(cmd[-1], os.path.join(self.p.root, "trash"))
+
+        ask = lambda song: self.ask("/api/song/delete", json.dumps({"id": song}))  # noqa: E731
+        for song in ("a", "b"):
+            self.put(song, "title: Sea\n---\n[0:01]\none\n")
+        self.put("a", "x", "vocals.mp3")
+        with mock.patch("backend.services.project.subprocess.run", trash):
+            for bad in ("", "nope", "..", "../songs/a", "a/..", "."):
+                self.assertIn(ask(bad)[0].status, (400, 404), bad)
+            self.assertEqual(self.ask("/api/song/delete", json.dumps({"id": "a"}), Origin="https://evil.example")[0].status, 403)
+            # Not while something is still using it.
+            go = threading.Event()
+            self.studio.find_times = lambda *_: go.wait(5) and []
+            self.ask("/api/timing", json.dumps({"id": "a", "lines": [{"lyric": "one"}]}))
+            r, data = ask("a")
+            self.assertEqual(r.status, 400)
+            self.assertIn("still being worked on", data["error"])
+            self.assertEqual(gone, [])
+            go.set()
+            self.wait()
+            self.assertEqual(ask("a")[0].status, 200)
+        self.assertEqual(gone, [os.path.join(self.p.songs, "a")])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.p.root, "trash"))), ["vocals.mp3", "words.txt"])
+        state = self.ask("/api/state")[1]
+        self.assertEqual(([x["id"] for x in state["songs"]], state["jobs"]), (["b"], []))
+        # If the Trash won't take it, it's left where it was.
+        with mock.patch("backend.services.project.subprocess.run", side_effect=OSError):
+            self.assertEqual(ask("b")[0].status, 400)
+        self.assertEqual(os.listdir(os.path.join(self.p.songs, "b")), ["words.txt"])
+
+    def test_auto_timing(self):
+        ask = lambda **q: self.ask("/api/timing", json.dumps(q))  # noqa: E731
+        lines = [{"lyric": "one", "t": None, "section": "Verse"}, {"lyric": "two", "t": True}, {"lyric": "", "t": 4}]
+        self.put("a", "title: Sea\n---\n[--:--]\none\n")
+        self.assertEqual(ask(id="a", lines=lines)[0].status, 404)        # no singer to listen to
+        self.assertFalse(self.ask("/api/song?id=a")[1]["voice"])
+        self.put("a", "x", "vocals.mp3")
+        self.assertTrue(self.ask("/api/song?id=a")[1]["voice"])
+        for bad in (None, "x", [1], [], [{"lyric": " "}]):
+            self.assertEqual(ask(id="a", lines=bad)[0].status, 400, bad)
+        self.assertEqual(ask(id="nope", lines=lines)[0].status, 404)
+
+        go, got = threading.Event(), []
+
+        def find(_project, _sheets, _runner, _progress, song, lines):
+            go.wait(5)
+            got.append((song, lines))
+            return [{"lyric": x["lyric"], "t": 1.5} for x in lines]
+
+        self.studio.find_times = find
+        before = self.studio.sheets.read("a")
+        self.assertEqual(ask(id="a", lines=lines, every=True)[0].status, 200)
+        self.assertEqual(ask(id="a", lines=lines)[0].status, 400)        # not twice at once
+        go.set()
+        job = self.wait()[0]
+        self.assertEqual((job["kind"], job["title"], job["song"], job["every"]), ("timing", "Sea", "a", True))
+        self.assertEqual(job["times"][0], {"lyric": "one", "t": 1.5})
+        self.assertEqual(got, [("a", [{"lyric": "one", "t": None, "section": "Verse"}, {"lyric": "two", "t": None, "section": ""},
+                                       {"lyric": "", "t": 4.0, "section": ""}])])
+        self.assertEqual(self.studio.sheets.read("a"), before)
 
     def test_a_picture_never_replaces_another(self):
         names = [self.ask("/api/background?name=../a.png", b)[1]["name"] for b in (b"1", b"2")]

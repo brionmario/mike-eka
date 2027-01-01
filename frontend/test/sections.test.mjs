@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseSheet } from '@mike-eka/shared/sheet.js';
 import { upNext } from '@mike-eka/shared/upnext.js';
-import { firstPlace, moveSection, sectionAt, sectionsOf } from '../apps/studio/lib/sections.js';
+import { addSection, firstPlace, moveLine, moveSection, sectionAt, sectionsOf } from '../apps/studio/lib/sections.js';
 import { newLine, outOfOrder, writeSheet } from '../apps/studio/lib/words.js';
 
 // "Verse:a1,b2" is a section with line a at 1 s and line b at 2 s. No number,
@@ -75,6 +75,65 @@ test('a move survives saving, and the players follow it', () => {
 
 test('a section is named even if its first line has no time yet', () => {
   assert.equal(show(parseSheet(writeSheet('', {}, song('A:a1 B:b,c3,d4 C:e D:f6'))).lines), 'A:a1 B:c3,d4 D:f6');
+});
+
+const add = (text, i, name) => {
+  const lines = text ? song(text) : [];
+  const before = structuredClone(lines);
+  const made = addSection(lines, i, name);
+  assert.deepEqual(lines, before, 'the old lines are left alone, so Undo can bring them back');
+  return made && [show(made.lines), made.at, made.added];
+};
+
+test('a verse or chorus starts at the chosen line', () => {
+  assert.deepEqual(add(':a1,b2,c3', 1, 'Chorus'), [':a1 Chorus:b2,c3', 1, false], 'and keeps its times');
+  assert.deepEqual(add('Verse:a,b', 0, 'Chorus'), ['Chorus:a,b', 0, false], 'a named one is renamed');
+  assert.equal(add('Verse:a,b', 0, 'Verse'), null);
+  assert.deepEqual(add('', 0, 'Verse'), ['Verse:~', 0, true], 'with no lines yet, it gets one');
+});
+
+test('an intro or solo gets a line of its own', () => {
+  assert.deepEqual(add('Verse:a1,b2', 1, 'Intro'), ['Intro:~ Verse:a1,b2', 0, true], 'an intro goes on top');
+  assert.deepEqual(add('Verse:a1,b2 Chorus:c3', 1, 'Solo'), ['Verse:a1,b2 Solo:~ Chorus:c3', 2, true]);
+  assert.deepEqual(add('', 0, 'Outro'), ['Outro:~', 0, true]);
+});
+
+const moveOne = (text, i, k, at) => {
+  const lines = song(text);
+  const before = structuredClone(lines);
+  const made = moveLine(lines, i, k, at);
+  assert.deepEqual(lines, before, 'the old lines are left alone, so Undo can bring them back');
+  return made && [show(made.lines), made.lost, made.at];
+};
+
+test('a line moves within its section and into others', () => {
+  assert.deepEqual(moveOne('A:a,b,c B:d', 2, 0, 1), ['A:a,c,b B:d', 0, 1]);
+  assert.deepEqual(moveOne('A:a,b B:c,d', 1, 1, 0), ['A:a B:b,c,d', 0, 1], 'under the heading, it starts that section');
+  assert.deepEqual(moveOne('A:a,b B:c,d', 2, 0, 2), ['A:a,b,c B:d', 0, 2], 'over the heading, it ends the one before');
+  assert.deepEqual(moveOne(':a,b,c', 0, 0, 2), [':b,c,a', 0, 2], 'with no sections at all');
+});
+
+test('a section keeps its name when its first line leaves', () => {
+  assert.deepEqual(moveOne('A:a,b B:c', 0, 0, 1), ['A:b,a B:c', 0, 1]);
+  assert.deepEqual(moveOne('A:a,b B:c', 0, 1, 1), ['A:b B:c,a', 0, 2]);
+  assert.deepEqual(moveOne('A:a,b B:c', 1, 0, 0), ['A:b,a B:c', 0, 0]);
+});
+
+test('the only line of a section takes the name with it', () => {
+  assert.deepEqual(moveOne('A:a,b Break:~ B:c,d', 2, 2, 1), ['A:a,b B:c Break:~,d', 0, 3]);
+  assert.deepEqual(moveOne('A:a,b Break:~ B:c', 2, 0, 0), ['Break:~ A:a,b B:c', 0, 0]);
+  assert.equal(moveOne('A:a Break:~ B:c', 1, 0, 1), null, 'already there');
+  assert.equal(moveOne('A:a Break:~ B:c', 1, 2, 0), null, 'already there');
+  assert.deepEqual(moveOne(':a A:b', 0, 1, 1), ['A:b,a', 0, 1], 'an unnamed section just goes');
+});
+
+test('a moved line keeps its time only where it still fits', () => {
+  assert.deepEqual(moveOne('A:a1,b2,c3', 0, 0, 2), ['A:b2,c3,a', 1, 2]);
+  assert.deepEqual(moveOne('A:a1,b,c3', 0, 0, 1), ['A:b,a1,c3', 0, 1]);
+  assert.deepEqual(moveOne('A:a1,b9 B:c3', 1, 1, 1), ['A:a1 B:c3,b9', 0, 2]);
+  assert.equal(moveOne('A:a,b', 1, 0, 1), null);
+  assert.equal(moveOne('A:a,b', 5, 0, 1), null);
+  assert.equal(moveOne('A:a,b', 0, 3, 0), null);
 });
 
 test('any row of moves keeps every line in its section and the rest in time', () => {

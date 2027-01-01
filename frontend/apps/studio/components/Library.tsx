@@ -49,7 +49,7 @@ export const doing = (j: Job) => {
 
 export function JobRow({ j }: { j: Job }) {
   const remove = (text: string) => <button type="button" className="b" onClick={() => dismiss(j)}>{text}</button>;
-  const name = j.kind === 'video' ? 'Video' : j.title;
+  const name = j.title;
   if (j.state === 'failed') {
     return (
       <div className="entry-row">
@@ -60,14 +60,6 @@ export function JobRow({ j }: { j: Job }) {
           {j.problem === 'download' && <button type="button" className="b" onClick={() => useFile(j)}>Use a file</button>}
           {remove('Remove')}
         </div>
-      </div>
-    );
-  }
-  if (j.state === 'done') {
-    return (
-      <div className="entry-row">
-        <p className="state ready">Saved as videos/{j.output}</p>
-        <div className="buttons"><a className="b" href={`/api/video?name=${encodeURIComponent(j.output!)}`} target="_blank">Watch</a>{remove('Clear')}</div>
       </div>
     );
   }

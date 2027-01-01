@@ -1,7 +1,9 @@
 // The list of songs, the converter's jobs, and which song is open.
 import { save, openSong, setTapping, startTiming, trackReady } from './editor';
-import { audio, requestVideo } from './player';
+import { movieUrl, openMovie } from './movie';
+import { audio } from './player';
 import { PUBLIC } from './published';
+import { takeTimes } from './timing';
 import { api, attempt, draw, drawNow, focusTable, s, showPanel, toast, type Job } from './state';
 
 export async function refresh() {
@@ -36,8 +38,19 @@ export async function poll() {
       const wordy = !!row && row.words > 0 && row.timed < row.words;
       if (s.open?.id === j.song) await trackReady().catch((e) => toast(e.message, { stay: true }));
       else toast(wordy ? `${j.title} is ready for its timing.` : `${j.title} is ready for its words.`, { action: wordy ? 'Time it' : 'Open it', stay: true, go: () => { s.timeNext = wordy ? j.song! : null; goTo(j.song!); } });
-    } else if (news && j.state === 'failed') toast(`${j.title}: ${j.error}`);
-    else if (news && j.state === 'done') toast(`The video of ${j.title} is ready.`);
+    } else if (j.kind === 'timing' && j.state === 'done') {
+      if (s.open?.id === j.song) await takeTimes();
+      else if (news) toast(`${j.title} has its times.`, { action: 'Open it', stay: true, go: () => goTo(j.song!) });
+    } else if (j.kind === 'timing' && j.state === 'failed') {
+      await api('/api/jobs/dismiss', { json: { id: j.id } }).catch(() => {});
+      s.jobs = s.jobs.filter((x) => x !== j);
+      toast(`${j.title}: ${j.error}`, { stay: true });
+    } else if (j.kind === 'video' && s.movie.open && s.open?.id === j.song) continue; // its window says so
+    else if (news && j.state === 'failed') toast(`${j.title}: ${j.error}`);
+    else if (news && j.state === 'done') {
+      const here = s.open?.id === j.song;
+      toast(`The movie of ${j.title} is ready.`, { action: 'Watch', stay: true, go: () => { if (here && s.open?.id === j.song) openMovie(); else window.open(movieUrl(j), '_blank'); } });
+    }
   }
   draw();
   if (s.jobs.some((j) => j.state === 'waiting' || j.state === 'running')) timer = setTimeout(poll, 600);
@@ -53,10 +66,23 @@ export const dismiss = attempt(async (j: Job) => {
   if (j.kind === 'convert' && j.song && j.state !== 'done') toast(`The words of ${j.title} are still in your songs.`);
 });
 
-export const makeVideo = attempt(async (preview: boolean) => {
-  if (!(await save())) return;
-  await requestVideo(preview);
-  await poll();
+// Its folder goes to the Trash. Changes that weren't saved go too.
+export const deleteSong = attempt(async () => {
+  const { id } = s.open!;
+  const title = s.title.trim() || id;
+  s.deleting = false;
+  audio.pause();
+  setTapping(false);
+  toast();
+  await api('/api/song/delete', { json: { id } });
+  if (s.open?.id === id) {
+    s.dirty = false;
+    history.replaceState(null, '', location.pathname);
+    await show();
+    showPanel('library');
+  }
+  await refresh();
+  toast(`${title} is in the Trash.`);
 });
 
 // Opens the same song again as the site has it, without what was changed.
@@ -91,7 +117,8 @@ export async function show() {
   if (!s.open) return;
   const timing = s.timeNext === (s.open as { id: string }).id;
   s.timeNext = null;
-  if (timing) startTiming();
+  if (s.jobs.some((j) => j.kind === 'timing' && j.state === 'done' && j.song === s.open!.id)) await takeTimes();
+  else if (timing) startTiming();
   else if (PUBLIC && s.lines.some((l) => l.t === null && l.lyric.trim())) {
     focusTable();
     toast('This song needs help with its timing. Play it, and tap as each line starts.', { action: 'Start', stay: true, go: startTiming });

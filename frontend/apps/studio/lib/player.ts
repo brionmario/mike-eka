@@ -74,9 +74,3 @@ async function loadPeaks(id: string) {
   } catch { /* the song still plays, there's just no picture of it */ }
   draw();
 }
-
-// ---------------------------------------------------------------- video
-
-export async function requestVideo(preview: boolean) {
-  await api('/api/video', { json: { id: s.open!.id, preview, upNext: s.upNext } });
-}

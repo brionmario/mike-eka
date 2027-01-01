@@ -14,11 +14,12 @@ import re
 import threading
 
 from .problems import Problem
-from .project import new_folder, safe_join, write_file
+from .project import new_folder, safe_join, to_trash, write_file
 
 WORDS = "words.txt"
 TRACK = "track.mp3"
 ORIGINAL = "original.mp3"
+VOICE = "vocals.mp3"
 
 STAMP = re.compile(r"^\s*\[([0-9:.]+|--:--)(?:\s+[0-9.]+x)?\]")
 
@@ -116,8 +117,13 @@ class Sheets:
         folder = new_folder(self.p.songs, slug(title))
         write_file(os.path.join(folder, WORDS), f"title: {title}\nartist: {one_line(artist)}\n"
                          + (f"cover: {cover}\n" if cover else "")
-                         + f"background: dusk\n---\n{words}")
+                         + f"background: mike-eka.png\n---\n{words}")
         return os.path.basename(folder)
+
+    def delete(self, song):
+        """Its whole folder goes to the Trash: words, track and recordings."""
+        with self.saving:
+            to_trash(os.path.dirname(self.path(song)))
 
     def track(self, song):
         """This song's track, or None."""
@@ -126,6 +132,10 @@ class Sheets:
     def original(self, song):
         """The version with the singer, if the conversion kept one."""
         return self._sound(song, ORIGINAL)
+
+    def voice(self, song):
+        """The singer alone, if the conversion kept that."""
+        return self._sound(song, VOICE)
 
     def _sound(self, song, name):
         path = os.path.join(os.path.dirname(self.path(song)), name)

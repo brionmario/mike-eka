@@ -226,6 +226,11 @@ export function togglePlay() {
   play();
 }
 
+// Stops just short of the end, so dragging there doesn't pass the mic at once.
+export function seek(t: number) {
+  if (audio.duration) audio.currentTime = Math.max(0, Math.min(t, audio.duration - 1));
+}
+
 export function singLater() {
   const [first, second, ...rest] = s.queue;
   Object.assign(s, { queue: [second, first, ...rest], left: WAIT, held: false });
@@ -331,13 +336,16 @@ export function fullScreen() {
 
 function onKey(e: KeyboardEvent) {
   const at = e.target as HTMLElement;
-  if (s.lineup || e.ctrlKey || e.metaKey || e.altKey || at.closest('input, textarea')) return;
+  if (s.lineup || e.ctrlKey || e.metaKey || e.altKey || at.closest('input:not([type=range]), textarea')) return;
   if (e.key === 'f') fullScreen();
   else if (e.key === 'Escape' && s.panel) closePanel();
   else if (e.key === ' ' && !at.closest('button, a')) {
     e.preventDefault();
     if (staging()) togglePlay();
     else if (s.screen === 'next') begin();
+  } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && staging()) {
+    e.preventDefault();
+    seek(audio.currentTime + (e.key === 'ArrowLeft' ? -5 : 5));
   } else if (e.key === 'n' && staging()) passTheMic(s.cur!.who);
 }
 

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { collectSongs } from '@mike-eka/shared/songs.mjs';
 import { parseSheet } from '@mike-eka/shared/sheet.js';
 import { keepChords, sounds } from '../apps/studio/lib/match.js';
-import { checked, formatTime, keepMarks, newLine, outOfOrder, readBoth, readTime, readWords, sheetBody, sortText, stats, titlesOn, toCheck, writeSheet } from '../apps/studio/lib/words.js';
+import { checked, INTRO, formatTime, guessSections, keepMarks, lacksIntro, makeLines, newLine, offerSections, outOfOrder, placesFor, putTimes, readBoth, readTime, readWords, sheetBody, sortText, stats, titlesOn, toCheck, writeSheet } from '../apps/studio/lib/words.js';
 
 const ROOT = new URL('../../', import.meta.url);
 
@@ -53,6 +53,17 @@ test('every sheet here opens and saves without losing anything', async () => {
   }
 });
 
+test('auto timing keeps the times that are there, and gives up if the words changed', () => {
+  const lines = [newLine({ t: 5, lyric: 'one' }), newLine({ lyric: 'two', chords: 'D' }), newLine({ t: 9 })];
+  const times = [{ lyric: 'one', t: 1 }, { lyric: 'two', t: 2 }, { lyric: '', t: null }];
+  assert.deepEqual(putTimes(lines, times, false).map((l) => l.t), [5, 2, 9]);
+  assert.deepEqual(putTimes(lines, times, true).map((l) => l.t), [1, 2, null]);
+  assert.equal(putTimes(lines, times, true)[1].chords, 'D');
+  assert.deepEqual(lines.map((l) => l.t), [5, null, 9]);
+  assert.equal(putTimes(lines.slice(1), times, true), null);
+  assert.equal(putTimes(lines.with(1, newLine({ lyric: 'new' })), times, true), null);
+});
+
 test('words can’t turn into something else when saved', () => {
   const nasty = ['# not a comment', '[0:10] not a time', '<img src=x onerror=alert(1)>', 'title: no'];
   const text = writeSheet('title: old\nsinger-key: G\n---\n', { title: 'a\n---\n[0:01] b' }, nasty.map((lyric, t) => newLine({ t, lyric })));
@@ -69,6 +80,84 @@ test('reads pasted words, chords, headings and times', () => {
     { t: null, section: 'Chorus', chords: '', lyric: 'hello there' },
     { t: null, section: '', chords: 'G D', lyric: '' }]);
   assert.deepEqual(readWords('[00:12.50] one\n[00:14.00]\n').map((l) => [l.t, l.lyric]), [[12.5, 'one']]);
+});
+
+test('sections picked while checking pasted lines', () => {
+  const made = (items) => makeLines(items).map((l) => [l.section, l.chords, l.lyric]);
+  const items = sortText('one\ntwo\n\nthree\nfour\n\nChorus\nfive\n\nsix');
+  assert.deepEqual(placesFor(items), ['here', 'could', 'here', 'could', '', '', 'here'], 'offered at the top and after blank lines, but not where there’s a heading');
+  items[0].starts = 'Verse';
+  items[3].starts = 'Bridge';
+  assert.deepEqual(made(items), [['Verse', '', 'one'], ['', '', 'two'], ['', '', 'three'], ['Bridge', '', 'four'], ['Chorus', '', 'five'], ['', '', 'six']]);
+
+  const sheet = sortText('D  A\none\nG  D\ntwo');
+  assert.deepEqual(placesFor(sheet), ['here', '', 'could', ''], 'chords stay with their words');
+  sheet[2].starts = 'Chorus';
+  assert.deepEqual(made(sheet), [['', 'D  A', 'one'], ['Chorus', 'G  D', 'two']]);
+
+  const left = sortText('Title\none');
+  left[0].kind = 'skip';
+  assert.deepEqual(placesFor(left), ['', 'here'], 'the top is the first line that’s used');
+});
+
+test('sections are guessed from blank lines and parts that come back', () => {
+  const guess = (text) => guessSections(sortText(text)).map((x) => `${x.i}:${x.name}`).join(' ');
+  const verse = (a) => `${a}\nකුරුල්ලෝ ගී ගයනවා\n`;
+  // The chorus comes first, and later only its first words are written, so it's put in full.
+  assert.equal(guess(`${verse('නුවර බලන්න යනවා')}\n${verse('සිහින දකින රෑට')}\nනුවර බලන්න....\n\n${verse('මුහුද අයිනේ ගෙදර')}\nනුවර බලන්න....`),
+    '0:Chorus 2:Verse 1 4:Chorus 6:Verse 2 8:Chorus');
+  assert.equal(guess(`${verse('සිහින දකින රෑට')}\n${verse('නුවර බලන්න යනවා')}\n${verse('නුවර බලන්න යනවා')}`), '0:Verse 2:Chorus 4:Chorus');
+  assert.equal(guess(`${verse('සිහින දකින රෑට')}\n${verse('නුවර බලන්න යනවා')}`), '0:Verse 1 2:Verse 2');
+  assert.equal(guess(`D  A\nG  D\n\n${verse('සිහින දකින රෑට')}\n${verse('නුවර බලන්න යනවා')}`), '0:Intro 2:Verse 1 4:Verse 2');
+  assert.equal(guess(verse('සිහින දකින රෑට')), '', 'one part says nothing');
+  assert.equal(guess('සිහින දකින රෑට\n\nනුවර බලන්න යනවා\n\nමුහුද අයිනේ ගෙදර'), '', 'a blank line after every line');
+  assert.equal(guess(`Chorus\n${verse('සිහින දකින රෑට')}\n${verse('නුවර බලන්න යනවා')}`), '', 'named already');
+  assert.equal(guess(''), '');
+});
+
+test('a missing intro is offered, with a line of its own', () => {
+  const words = 'නුවර බලන්න යනවා\nකුරුල්ලෝ ගී ගයනවා\nසිහින දකින රෑට\nමුහුද අයිනේ ගෙදර';
+  const lacks = (text) => lacksIntro(sortText(text));
+  assert.ok(lacks(words));
+  assert.ok(lacks(`Verse 1\n${words}`));
+  for (const top of ['Intro', '[Intro]', 'Intro:', 'ඉන්ට්‍රෝ']) assert.ok(!lacks(`${top}\nD  A\n${words}`), top);
+  assert.ok(!lacks(`D  A\nG  D\n${words}`), 'chords alone on top are one');
+  assert.ok(lacks(`D  A\n${words}`), 'chords over the first line aren’t');
+  assert.ok(!lacks('නුවර බලන්න'), 'too few words to be a song');
+  const timed = (t) => words.split('\n').map((l, i) => `[0:${String(t + i * 5).padStart(2, '0')}] ${l}`).join('\n');
+  assert.deepEqual([1, 14].map((t) => lacks(timed(t))), [false, true], 'times say when the singing starts');
+
+  const items = sortText(words);
+  assert.deepEqual(offerSections(items), [{ i: 0, name: 'Verse' }], 'or the words would be part of the intro');
+  items[0].starts = 'Verse';
+  assert.deepEqual(makeLines([INTRO, ...items]).slice(0, 2).map((l) => [l.section, l.t, l.lyric]), [['Intro', 0, ''], ['Verse', null, 'නුවර බලන්න යනවා']]);
+  assert.deepEqual(offerSections(sortText(`Verse 1\n${words}`)), []);
+  assert.ok(!lacksIntro([INTRO, ...items]));
+});
+
+test('a repeat that’s cut short is written in full', () => {
+  const chorus = 'නුවර බලන්න යනවා\nකුරුල්ලෝ ගී ගයනවා';
+  const verse = 'සිහින දකින රෑට\nමුහුද අයිනේ ගෙදර...';
+  const sung = (text) => readWords(text).map((l) => l.lyric).join('\n');
+  const all = `${chorus}\n${verse}\n${chorus}`;
+  for (const cut of ['නුවර බලන්න..../', 'නුවර බලන්න…', 'නුවර බලන්න /', 'නුවර බලන්න.... (x2)', 'නුවර බලන්න යනවා...']) {
+    assert.equal(sung(`${chorus}\n\n${verse}\n\n${cut}`), all, cut);
+  }
+  assert.equal(sung(`${chorus}\n\n${verse}\nනුවර බලන්න..../`), all, 'right under the verse');
+  assert.equal(sung(`${chorus}\n\n${verse}\nනුවර බලන්න..../\n\n${verse.replace('සිහින', 'පාට')}\n\nසිහින දකින..../`).split('\n').length, 10, 'the verse alone is what repeats');
+  assert.deepEqual(readWords(`Chorus\n${chorus}\nVerse\n${verse}\nChorus x2`).map((l) => l.section), ['Chorus', '', 'Verse', '', 'Chorus x2', '']);
+
+  // Chords come along, and it starts when the cut line did.
+  const sheet = readWords('D  A\nනුවර බලන්න යනවා\nG\nකුරුල්ලෝ ගී ගයනවා\n\nසිහින දකින රෑට\n\nD\nනුවර බලන්න..../');
+  assert.deepEqual(sheet.map((l) => l.chords), ['D  A', 'G', '', 'D  A', 'G']);
+
+  // Left alone: words that aren't cut, or aren't the start of a part.
+  for (const text of [`${chorus}\n\n${verse}\n\nනුවර බලන්න`, `${chorus}\n\n${verse}\n\nකුරුල්ලෝ ගී..../`, `${chorus}\n\n${verse}`, `නුවර බලන්න..../\n\n${chorus}`]) {
+    assert.equal(sung(text), text.replaceAll('\n\n', '\n'));
+  }
+  const items = sortText(`${chorus}\n\n${verse}\n\nනුවර බලන්න..../`);
+  assert.deepEqual(items[4], { kind: 'words', text: 'නුවර බලන්න යනවා', t: null, gap: true, wrote: { n: 2, text: 'නුවර බලන්න..../' } });
+  assert.deepEqual(guessSections(items).map((x) => x.name), ['Chorus', 'Verse', 'Chorus']);
 });
 
 test('times', () => {
@@ -218,6 +307,14 @@ test('a line to check stays marked in the sheet until it’s checked', () => {
   assert.ok(all.every((l) => l.t === null));
   checked(all[1]);
   assert.ok(!('notes' in all[1]));
+});
+
+test('a song remembers its movie’s look, and others say nothing about it', () => {
+  const old = 'title: a\nartist: A\n---\n\n[0:01.00]\nx\n';
+  const save = (text, look) => writeSheet(text, { look }, parseSheet(text).all);
+  assert.equal(parseSheet(save(old, 'sunny')).meta.look, 'sunny');
+  assert.doesNotMatch(save(old, ''), /look/);
+  assert.equal(save(save(old, 'sunny'), ''), save(old, ''));
 });
 
 test('a cover names both singers, and other sheets don’t change', () => {

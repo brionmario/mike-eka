@@ -5,7 +5,7 @@ import os
 import re
 import shutil
 
-from ..services import conversion, downloads, videos
+from ..services import conversion, downloads, timing, videos
 from ..services.jobs import Jobs
 from ..services.problems import Problem
 from ..services.project import IMAGE_EXT, file_name, new_file, safe_join
@@ -16,6 +16,7 @@ AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".aif",
 MAX_SONG = 500 * 1024 * 1024
 MAX_WORDS = 256 * 1024
 MAX_IMAGE = 25 * 1024 * 1024
+MAX_LINES = 1000
 
 
 class Studio:
@@ -27,6 +28,7 @@ class Studio:
         self.jobs = Jobs(project.root)
         self.dashboard = dashboard
         self.convert = conversion.convert
+        self.find_times = timing.find
 
 
 # ---------------------------------------------------------------- reading
@@ -49,7 +51,7 @@ def song(http, studio, q):
     song_id = q.get("id", "")
     text, version = studio.sheets.read(song_id)
     http.send_json({"id": song_id, "text": text, "version": version, "track": bool(studio.sheets.track(song_id)),
-                    "original": bool(studio.sheets.original(song_id))})
+                    "original": bool(studio.sheets.original(song_id)), "voice": bool(studio.sheets.voice(song_id))})
 
 
 def track(http, studio, q):
@@ -63,6 +65,11 @@ def track(http, studio, q):
 
 def video(http, studio, q):
     http.send_file(safe_join(studio.project.videos, q.get("name", "")))
+
+
+def frame(http, studio, q):
+    http.send_bytes("image/jpeg", videos.frame(studio.project, studio.sheets, q.get("id", ""),
+                                               q.get("look", ""), q.get("background", "")))
 
 
 def background(http, studio, q):
@@ -136,6 +143,18 @@ def save_song(http, studio, _q):
     http.send_json({"version": studio.sheets.save(str(data.get("id", "")), data.get("text"), data.get("version"))})
 
 
+def delete_song(http, studio, _q):
+    song_id = str(http.json_body().get("id", ""))
+    studio.sheets.path(song_id)     # says so if there's no such song
+    if studio.jobs.busy(None, song_id):
+        raise Problem("This song is still being worked on. Wait for that to finish, or cancel it, then delete it.")
+    studio.sheets.delete(song_id)
+    for job in studio.jobs.all():
+        if job["song"] == song_id:
+            studio.jobs.dismiss(job["id"])
+    http.send_json({"ok": True})
+
+
 def make_video(http, studio, _q):
     data = http.json_body()
     song_id = str(data.get("id", ""))
@@ -149,6 +168,35 @@ def make_video(http, studio, _q):
         return {"output": videos.make(studio.project, studio.sheets, runner, progress, song_id, preview, up_next)}
 
     http.send_json({"job": studio.jobs.add("video", header(text).get("title") or song_id, work, song=song_id)})
+
+
+def time_song(http, studio, _q):
+    """Finds when each line is sung. The sheet isn't touched: the job ends with
+    the times, and the studio puts them in, so they can be undone."""
+    data = http.json_body()
+    song_id = str(data.get("id", ""))
+    text, _ = studio.sheets.read(song_id)
+    lines = data.get("lines")
+    if not isinstance(lines, list) or len(lines) > MAX_LINES or not all(isinstance(x, dict) for x in lines):
+        raise Problem("Those words couldn't be read.")
+    lines = [{"lyric": str(x.get("lyric") or "")[:1000], "t": seconds(x.get("t")),
+              "section": one_line(x.get("section"))} for x in lines]
+    if not any(x["lyric"].strip() for x in lines):
+        raise Problem("Add some words first.")
+    if not studio.sheets.voice(song_id):
+        raise Problem("Auto timing listens to the singer alone, and this song doesn’t have that recording.", "missing")
+    if studio.jobs.busy("timing", song_id):
+        raise Problem("This song is already being timed.")
+
+    def work(runner, progress):
+        return {"every": bool(data.get("every")),
+                "times": studio.find_times(studio.project, studio.sheets, runner, progress, song_id, lines)}
+
+    http.send_json({"job": studio.jobs.add("timing", header(text).get("title") or song_id, work, song=song_id)})
+
+
+def seconds(t):
+    return float(t) if isinstance(t, (int, float)) and not isinstance(t, bool) and 0 <= t < 86400 else None
 
 
 def add_background(http, studio, q):
@@ -178,10 +226,12 @@ def dismiss_job(http, studio, _q):
 ROUTES = {
     "GET": {
         "/api/ping": ping, "/api/state": state, "/api/jobs": jobs,
-        "/api/song": song, "/api/track": track, "/api/video": video, "/api/background": background,
+        "/api/song": song, "/api/track": track, "/api/video": video, "/api/frame": frame,
+        "/api/background": background,
     },
     "POST": {
-        "/api/convert": add_song, "/api/song": save_song, "/api/video": make_video,
+        "/api/convert": add_song, "/api/song": save_song, "/api/song/delete": delete_song, "/api/video": make_video,
+        "/api/timing": time_song,
         "/api/background": add_background,
         "/api/jobs/retry": retry_job, "/api/jobs/dismiss": dismiss_job,
     },

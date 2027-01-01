@@ -37,7 +37,9 @@
     ".local/types/**/*.ts",
     ".local/dev/types/**/*.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".local/test/types/**/*.ts",
+    ".local/test/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

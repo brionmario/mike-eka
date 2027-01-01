@@ -25,6 +25,7 @@ and a **studio** that turns a recording into a karaoke track.
 **At the party**
 
 - Lyrics fill in as you sing, with chords above them for whoever has the guitar.
+- Drag or click the bar under the words to skip ahead or back, or use <kbd>←</kbd> <kbd>→</kbd>.
 - Pick songs, choose who sings each one, and pass the mic when it's their turn.
 - **Up next** shows the next line just before the singing starts, after an intro or a break.
 - Search in Sinhala or English, and request songs that aren't there yet.
@@ -34,8 +35,9 @@ and a **studio** that turns a recording into a karaoke track.
 
 - Takes the vocals out of a file or a link, on your own computer.
 - Paste a chord sheet or plain words, and it sorts out chords and sections.
-- Tap <kbd>Enter</kbd> as each line starts to time the words.
-- Exports a karaoke video.
+- Tap <kbd>Enter</kbd> as each line starts to time the words, or let **Auto time**
+  have a first go.
+- Exports a karaoke movie in one of three looks.
 
 Works with Sinhala and Latin text. Sinhala vowel signs are shaped properly,
 in videos too.
@@ -98,6 +100,7 @@ backend/              the converter, only used on this computer
     conversion.py     a song in, a track and a song sheet out
     jobs.py           the one-at-a-time queue
     sheets.py         song sheets
+    timing.py         finding when each line is sung
     videos.py         video export
     renderer.py       draws the video
   tests/

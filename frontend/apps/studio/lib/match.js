@@ -64,7 +64,7 @@ function align(a, b) {
   return { cost: d[a.length][b.length], pairs };
 }
 
-const likeness = (a, b) => (a.length || b.length ? 1 - align(a, b).cost / Math.max(a.length, b.length) : 0);
+export const likeness = (a, b) => (a.length || b.length ? 1 - align(a, b).cost / Math.max(a.length, b.length) : 0);
 
 // Is this line the same words as that one, whichever letters each is in?
 export const sameWords = (a, b) => likeness(sounds(a), sounds(b)) >= 0.75;
@@ -82,7 +82,7 @@ function letters(text) {
 }
 
 // Put the chords of some lines over other words that sound the same.
-function moveChords(from, to) {
+export function moveChords(from, to) {
   const target = to.lyric;
   const b = sounds(target);
   const a = [];
